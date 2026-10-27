@@ -13,6 +13,7 @@
     "server",
     "shared",
     "scripts/setup-admin.ts",
+    "scripts/runtime-check.ts",
     "scripts/telegram-check.ts",
     "scripts/telegram-qr-check.ts"
   ]

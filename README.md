@@ -4,7 +4,7 @@
 
 ## 설치와 환경설정
 
-소스 빌드에는 Node.js 24 LTS가 필요합니다. 운영 서버는 Docker Engine, Docker Compose v2, curl, tar, flock(util-linux)을 갖춘 Linux VM을 사용하며, 배포 사용자는 `sudo` 없이 Docker를 실행할 수 있어야 합니다.
+소스 빌드에는 Node.js 24.22.1 이상인 24 LTS가 필요합니다. CI와 운영 이미지는 보안 패치가 포함된 24.22.1을 사용하며, 배포는 기반 이미지를 갱신하고 앱 중지 전에 Node·내장 Undici 버전을 검사합니다. 운영 서버는 Docker Engine, Docker Compose v2, curl, tar, flock(util-linux)을 갖춘 Linux VM을 사용하며, 배포 사용자는 `sudo` 없이 Docker를 실행할 수 있어야 합니다.
 
 설정 항목은 [.env.example](.env.example)을 참고해 `.env`에 작성합니다. 초기 계정의 암호 해시는 다음 명령으로 생성합니다.
 

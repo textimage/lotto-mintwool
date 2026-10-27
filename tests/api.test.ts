@@ -680,7 +680,11 @@ test("five failed login attempts are limited persistently", async () => {
     h.store.close();
   }
 });
-test("purchase snapshots remain independent of favorite changes/deletion and can still be edited", async () => {
+test("purchase snapshots remain independent of favorite changes/deletion and can still be edited", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: new Date("2026-10-12T12:00:00+09:00"),
+  });
   const h = harness();
   try {
     await h.login();

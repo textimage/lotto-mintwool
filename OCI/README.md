@@ -14,7 +14,7 @@
 
 ## 1. PC 설정값·소스·관리자 키 준비
 
-**Windows PowerShell**을 사용합니다. PC에는 Node.js 24, Git, OpenSSH Client가 필요하며 Docker는 배포에 필요하지 않습니다.
+**Windows PowerShell**을 사용합니다. PC에는 Node.js 24.22.1 이상인 24 LTS, Git, OpenSSH Client가 필요하며 Docker는 배포에 필요하지 않습니다.
 
 ```powershell
 node --version

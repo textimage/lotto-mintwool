@@ -152,8 +152,10 @@ compose config --quiet
 if [ -n "$previous_dir" ]; then
   docker image inspect "lotto-note:$previous_id" >/dev/null
 fi
-compose build app
+compose build --pull app
 if [ "$proxy" = caddy ]; then compose pull caddy; fi
+stage=runtime_check
+compose run --rm --no-deps -T --name "$maintenance_container" app node dist/server/scripts/runtime-check.js
 stage=qr_check
 compose run --rm --no-deps -T --name "$maintenance_container" app node dist/server/scripts/telegram-qr-check.js
 stage=stop
@@ -177,6 +179,7 @@ app_started=1
 if [ "$proxy" = existing ]; then compose up -d --no-build --pull never app; else compose up -d --no-build --pull never; fi
 stage=health
 check_health
+compose exec -T app node dist/server/scripts/runtime-check.js
 if [ "$proxy" = caddy ]; then
   compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 fi

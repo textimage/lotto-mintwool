@@ -95,14 +95,14 @@ if (args[0] === 'inspect') { console.log('healthy'); process.exit(0); }
 if (args[0] === 'image' || args[0] === 'rm') process.exit(0);
 const command = args.find((value) => ['config','build','pull','run','stop','up','ps','port','exec','logs'].includes(value));
 if (command === 'config') process.exit(fault === 'config' ? 1 : 0);
-if (command === 'build' || command === 'pull') process.exit(fault === command ? 1 : 0);
+if (command === 'build' || command === 'pull') process.exit(fault === command || (command === 'build' && fault === 'base-pull' && args.includes('--pull')) ? 1 : 0);
 if (command === 'ps') {
   if (existsSync(running)) console.log(args.includes('--services') ? 'app' : 'test-container');
   process.exit(0);
 }
 if (command === 'port') { console.log('127.0.0.1:3000'); process.exit(0); }
 if (command === 'stop') { if (existsSync(running)) unlinkSync(running); process.exit(0); }
-if (command === 'exec' || command === 'logs') process.exit(0);
+if (command === 'exec' || command === 'logs') process.exit(command === 'exec' && args.some((value) => value.endsWith('runtime-check.js')) && fault === 'running-runtime' ? 1 : 0);
 if (command === 'up') {
   writeFileSync(running, image);
   if (isNew) {
@@ -113,6 +113,7 @@ if (command === 'up') {
   process.exit(isNew && fault === 'start' ? 1 : 0);
 }
 if (command === 'run') {
+  if (args.some((value) => value.endsWith('runtime-check.js'))) process.exit(fault === 'runtime' ? 1 : 0);
   if (args.some((value) => value.endsWith('telegram-qr-check.js'))) process.exit(fault === 'qr' ? 1 : 0);
   const offset = args.findIndex((value) => value.endsWith('maintenance.js'));
   const operation = args[offset + 1];
@@ -335,11 +336,20 @@ test(
         calls.findIndex((call) =>
           call.args.some((value) => value.endsWith(arg)),
         );
-      assert.ok(index("build") < index("telegram-qr-check.js"));
+      const build = calls.find((call) => call.args.includes("build"));
+      assert.ok(build?.args.includes("--pull"));
+      assert.ok(index("build") < index("runtime-check.js"));
+      assert.ok(index("runtime-check.js") < index("telegram-qr-check.js"));
       assert.ok(index("telegram-qr-check.js") < index("stop"));
       assert.ok(index("stop") < index("snapshot"));
       assert.ok(index("snapshot") < index("migrate"));
       assert.ok(index("migrate") < index("up"));
+      assert.ok(
+        calls.some((call, i) =>
+          i > index("up") && call.args.includes("exec") &&
+          call.args.some((arg) => arg.endsWith("runtime-check.js")),
+        ),
+      );
       assert.ok(
         calls.some(
           (call) =>
@@ -358,7 +368,7 @@ test(
   },
 );
 
-for (const fault of ["build", "pull", "qr"]) {
+for (const fault of ["build", "base-pull", "pull", "runtime", "qr"]) {
   test(
     `${fault} failure leaves the previous app and DB running`,
     { skip: linuxOnly },
@@ -471,7 +481,7 @@ test(
   },
 );
 
-for (const fault of ["start", "health", "https"]) {
+for (const fault of ["start", "health", "running-runtime", "https"]) {
   test(
     `${fault} failure after startup preserves new records and stops the app`,
     { skip: linuxOnly },

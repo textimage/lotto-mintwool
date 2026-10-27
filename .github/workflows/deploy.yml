@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: 24.22.1
           cache: npm
       - run: npm ci
       - run: npm test
@@ -35,9 +35,9 @@ jobs:
         run: bash OCI/tests/run-tests.sh
       - name: Verify Linux container and native modules
         run: |
-          docker build --target source -t lotto-note:source-ci .
+          docker build --pull --target source -t lotto-note:source-ci .
           docker run --rm --network none --tmpfs /tmp:exec,mode=1777 -e MINTWOOL_MANAGED_FIXTURE=1 lotto-note:source-ci node --import tsx --test tests/deploy-pipeline.test.ts
-          docker build -t lotto-note:ci .
+          docker build --pull -t lotto-note:ci .
           docker run --rm --read-only --tmpfs /app/data:uid=1000,gid=1000,mode=0700 --tmpfs /app/backups:uid=1000,gid=1000,mode=0700 --tmpfs /tmp --mount "type=bind,source=$PWD/scripts/verify-container.mjs,target=/app/scripts/verify-container.mjs,readonly" lotto-note:ci node scripts/verify-container.mjs
 
   deploy:
@@ -54,7 +54,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: 24.22.1
       - name: Check that this is still the latest main commit
         id: latest
         env:

@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS source
+FROM node:24.22.1-bookworm-slim AS source
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
@@ -8,7 +8,7 @@ COPY . .
 FROM source AS build
 RUN npm run build && npm prune --omit=dev
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:24.22.1-bookworm-slim AS runtime
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/app/data BACKUP_DIR=/app/backups
 WORKDIR /app
 COPY --from=build /app/package.json ./

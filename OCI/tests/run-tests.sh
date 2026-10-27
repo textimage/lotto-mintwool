@@ -12,7 +12,7 @@ for mode in both lotto tools; do
       --mount "type=bind,source=$bundle,target=/work,readonly" \
       --mount "type=bind,source=$results,target=/result" \
       -e MINTWOOL_FIXTURE=1 -e "FIXTURE_APP_MODE=$mode" -e "TEST_ARCH=$architecture" \
-      node:24-bookworm-slim bash /work/tests/setup-server.test.sh
+      node:24.22.1-bookworm-slim bash /work/tests/setup-server.test.sh
   done
 done
 docker run --rm --network none \

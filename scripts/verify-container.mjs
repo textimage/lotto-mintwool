@@ -5,6 +5,9 @@ import { resolve } from "node:path";
 import Database from "better-sqlite3";
 import { Store } from "../dist/server/server/db.js";
 import { hashPassword } from "../dist/server/server/auth.js";
+import { assertSecureRuntime } from "../dist/server/server/runtime-security.js";
+
+console.log(JSON.stringify({ event: "runtime_verified", ...assertSecureRuntime() }));
 
 const maintenance = resolve("dist/server/server/maintenance.js");
 const db = resolve(process.env.DATA_DIR, "lotto.sqlite");
