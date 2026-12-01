@@ -8,14 +8,19 @@ import {
 import { Store } from "./db.js";
 import { Sources } from "./sources.js";
 
+import { WinningShopService } from "./winning-shops.js";
+
 export class SyncEngine {
+  readonly shops: WinningShopService;
   private running: Promise<void> | null = null;
   private stopping = false;
   constructor(
     readonly store: Store,
     readonly sources = new Sources(),
     readonly now: () => Date = () => new Date(),
-  ) {}
+  ) {
+    this.shops = new WinningShopService(store, sources, now);
+  }
   start(
     mode: SyncJob["mode"],
     range: { from?: number; to?: number } = {},

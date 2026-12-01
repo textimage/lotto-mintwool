@@ -1,3 +1,4 @@
+import { WinningShopPanel } from "../winning-shops";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
@@ -271,6 +272,7 @@ export function DrawsPage() {
                 </tbody>
               </table>
             </div>
+            <WinningShopPanel key={detail.drawNo} round={detail.drawNo} />
             <p className="footnote">
               출처:{" "}
               {detail.source === "official"

@@ -23,6 +23,26 @@ export interface Draw {
   sourceCommit: string | null;
   updatedAt: string;
 }
+export interface WinningShop {
+  id: string;
+  name: string;
+  address: string;
+  online: boolean;
+  mapQuery: string;
+  games: number;
+  methods: string[];
+}
+export interface WinningShopRank {
+  rank: 1 | 2;
+  expected: number | null;
+  complete: boolean;
+  shops: WinningShop[];
+}
+export interface WinningShops {
+  ranks: WinningShopRank[];
+  checkedAt: number;
+  failed: boolean;
+}
 export interface Favorite {
   id: string;
   name: string;

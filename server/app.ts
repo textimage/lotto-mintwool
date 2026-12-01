@@ -573,6 +573,16 @@ export function createApp(
       pageSize: 15,
     });
   });
+  app.get("/api/draws/:no/shops", async (c) => {
+    const round = Number(c.req.param("no"));
+    const draw =
+      Number.isSafeInteger(round) && round > 0 && round <= publishedCandidate()
+        ? store.draw(round)
+        : null;
+    if (!draw)
+      return c.json({ error: "판매점을 조회할 추첨 결과가 없습니다." }, 404);
+    return c.json(await engine.shops.get(draw));
+  });
   app.get("/api/draws/:no", (c) => {
     const draw = store.draw(Number(c.req.param("no")));
     return draw

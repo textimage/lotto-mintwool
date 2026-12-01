@@ -8,6 +8,7 @@ import {
   type Draw,
   type Rank,
   type RankPrize,
+  type WinningShop,
 } from "../shared/domain.js";
 
 const REPOSITORY = "https://api.github.com/repos/johyunchol/lottogo-python";
@@ -115,7 +116,10 @@ export class Sources {
     readonly request: FetchLike = fetch,
     readonly retries = 2,
   ) {}
-  async response(url: string, official = false): Promise<Response> {
+  async response(
+    url: string,
+    official: boolean | string = false,
+  ): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       try {
         const response = await this.request(url, {
@@ -125,7 +129,10 @@ export class Sources {
                 Accept: "application/json",
                 AJAX: "true",
                 "X-Requested-With": "XMLHttpRequest",
-                Referer: "https://www.dhlottery.co.kr/lt645/result",
+                Referer:
+                  typeof official === "string"
+                    ? official
+                    : "https://www.dhlottery.co.kr/lt645/result",
                 "User-Agent": "LottoNote/1.0",
               }
             : { Accept: "application/json", "User-Agent": "LottoNote/1.0" },
@@ -141,7 +148,10 @@ export class Sources {
       }
     }
   }
-  async json(url: string, official = false): Promise<unknown> {
+  async json(
+    url: string,
+    official: boolean | string = false,
+  ): Promise<unknown> {
     const response = await this.response(url, official);
     if (
       !(response.headers.get("content-type") ?? "").includes("json") &&
@@ -182,6 +192,59 @@ export class Sources {
     if (!Array.isArray(data.list))
       throw new Error("공식 API의 회차 목록 형식이 변경되었습니다.");
     return data.list.map((item) => normalizeDraw(item, "official"));
+  }
+  async winningShops(round: number): Promise<Record<1 | 2, WinningShop[]>> {
+    const source = "https://www.dhlottery.co.kr/wnprchsplcsrch/";
+    const raw = object(
+      await this.json(
+        source + "selectLtWnShp.do?srchWnShpRnk=all&srchLtEpsd=" + round,
+        source + "home",
+      ),
+    );
+    const data = object(raw.data);
+    if (!Array.isArray(data.list))
+      throw new Error("판매점 목록 형식을 확인할 수 없습니다.");
+    const groups = {
+      1: new Map<string, WinningShop>(),
+      2: new Map<string, WinningShop>(),
+    };
+    const field = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    for (const value of data.list) {
+      const row = object(value);
+      const rank = Number(row.wnShpRnk);
+      if (Number(row.draw) !== round || (rank !== 1 && rank !== 2))
+        throw new Error("판매점 회차 또는 등위가 일치하지 않습니다.");
+      const name = field(row.shpNm) || field(row.tradNm);
+      const address =
+        field(row.shpAddr) || field(row.rdnm) || field(row.befAddr);
+      if (!name) throw new Error("판매점 상호가 비어 있습니다.");
+      const id = String(row.ltShpId || JSON.stringify([name, address]));
+      const online =
+        id === "51100000" ||
+        /인터넷\s*복권판매|dhlottery\.co\.kr/i.test(name + " " + address);
+      const lat = Number(row.shpLat),
+        lon = Number(row.shpLot);
+      const coordinates =
+        lat >= 33 && lat <= 39 && lon >= 124 && lon <= 132
+          ? `${lat}, ${lon}`
+          : "";
+      const mapQuery = online ? "" : field(row.rdnm) || address || coordinates;
+      const shop = groups[rank].get(id) ?? {
+        id,
+        name,
+        address,
+        online,
+        mapQuery,
+        games: 0,
+        methods: [],
+      };
+      shop.games++;
+      const method = field(row.atmtPsvYnTxt);
+      if (rank === 1 && method && !shop.methods.includes(method))
+        shop.methods.push(method);
+      groups[rank].set(id, shop);
+    }
+    return { 1: [...groups[1].values()], 2: [...groups[2].values()] };
   }
   async githubInfo(): Promise<{ commit: string; latest: number }> {
     const head = object(await this.json(REPOSITORY + "/commits/main"));

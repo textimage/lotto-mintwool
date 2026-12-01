@@ -80,6 +80,15 @@ export const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 5,
+    apply(sql) {
+      sql.exec(`CREATE TABLE winning_shops (
+        draw_no INTEGER PRIMARY KEY REFERENCES draws(draw_no) ON DELETE CASCADE,
+        payload TEXT NOT NULL, checked_at INTEGER NOT NULL, retry_at INTEGER NOT NULL, failed INTEGER NOT NULL
+      )`);
+    },
+  },
 ];
 
 export function applyMigrations(

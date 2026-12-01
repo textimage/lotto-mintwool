@@ -1,3 +1,4 @@
+import { WinningShopPanel } from "../winning-shops";
 import { useEffect, useState } from "react";
 import {
   Link,
@@ -146,28 +147,31 @@ function OfficialNumbers({
   round: number;
 }) {
   return (
-    <div className="official-numbers">
-      <span>공식 당첨번호</span>
-      {draw ? (
-        <>
-          <Numbers small numbers={draw.numbers} bonus={draw.bonusNumber} />
-          <Link
-            className="text-link"
-            to={`/draws?round=${round}&detail=${round}`}
-          >
-            회차 결과
-          </Link>
-          {draw.status === "numbers_only" && <RoundRefresh round={round} />}
-        </>
-      ) : round <= publishedCandidate() ? (
-        <>
-          <span>결과 미수집</span>
-          <RoundRefresh round={round} />
-        </>
-      ) : (
-        <span>추첨 대기</span>
-      )}
-    </div>
+    <>
+      <div className="official-numbers">
+        <span>공식 당첨번호</span>
+        {draw ? (
+          <>
+            <Numbers small numbers={draw.numbers} bonus={draw.bonusNumber} />
+            <Link
+              className="text-link"
+              to={`/draws?round=${round}&detail=${round}`}
+            >
+              회차 결과
+            </Link>
+            {draw.status === "numbers_only" && <RoundRefresh round={round} />}
+          </>
+        ) : round <= publishedCandidate() ? (
+          <>
+            <span>결과 미수집</span>
+            <RoundRefresh round={round} />
+          </>
+        ) : (
+          <span>추첨 대기</span>
+        )}
+      </div>
+      {draw && <WinningShopPanel key={round} round={round} />}
+    </>
   );
 }
 export function Purchases() {

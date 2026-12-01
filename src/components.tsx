@@ -334,18 +334,21 @@ export function TicketCard({
                   matched={known ? result.matchedNumbers : undefined}
                   small
                 />
-                {game.quantity > 1 && (
-                  <span className="game-quantity">×{game.quantity}</span>
-                )}
                 <div className="game-outcome">
                   <Badge result={result} />
                   {result.prizeTotal !== null && (
                     <strong>{money(result.prizeTotal)}</strong>
                   )}
                 </div>
-                {known && (
+                {(known || game.quantity > 1) && (
                   <small className="match-note">
-                    본번호 {result.matchedNumbers.length}개 일치
+                    {game.quantity > 1 && (
+                      <span>
+                        ×{game.quantity}
+                        {known && " · "}
+                      </span>
+                    )}
+                    {known && `본번호 ${result.matchedNumbers.length}개 일치`}
                     {result.bonusMatched ? " · 보너스 일치" : ""}
                     {result.rank && result.status !== "won"
                       ? " · " + result.rank + "등 조건 일치"

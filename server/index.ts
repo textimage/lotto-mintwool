@@ -45,9 +45,23 @@ console.log(
     production,
   }),
 );
-const sync = () => {
-  if (store.settings().autoSync)
-    engine.start(store.draws().length ? "latest" : "initial");
+let shopRefresh: Promise<void> | null = null;
+const sync = async () => {
+  if (!store.settings().autoSync) return;
+  engine.start(store.draws().length ? "latest" : "initial");
+  await engine.idle();
+  if (!stopping && !shopRefresh)
+    shopRefresh = engine.shops
+      .refreshRecent()
+      .catch(() => {
+        console.error(
+          JSON.stringify({ event: "winning_shops_refresh_failed" }),
+        );
+      })
+      .finally(() => {
+        shopRefresh = null;
+      });
+  await shopRefresh;
 };
 const cronOptions = { timezone: "Asia/Seoul", noOverlap: true };
 const tasks = [
@@ -73,8 +87,9 @@ const tasks = [
     cronOptions,
   ),
 ];
+let stopping = false;
 if (store.activeJob()) engine.resume();
-else sync();
+void sync();
 const telegram = configuredTelegramBot(store, engine, origin);
 if (telegram)
   void telegram.start().catch(async () => {
@@ -86,13 +101,13 @@ if (telegram)
     );
     await telegram.stop();
   });
-let stopping = false;
 async function shutdown() {
   if (stopping) return;
   stopping = true;
   for (const task of tasks) task.stop();
   const closed = new Promise<void>((resolve) => server.close(() => resolve()));
   await Promise.all([engine.stop(), telegram?.stop()]);
+  await shopRefresh;
   await closed;
   store.close();
   process.exit(0);
