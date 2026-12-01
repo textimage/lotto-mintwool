@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Copy, Dices, Heart, LoaderCircle, Target } from "lucide-react";
 import {
@@ -113,6 +113,17 @@ export function GeneratorPage() {
     ...DEFAULT_SCORE_WEIGHTS,
   });
   const [result, setResult] = useState<GenerationResult | null>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (result && resultHeading.current) {
+      resultHeading.current.focus({ preventScroll: true });
+      resultHeading.current.scrollIntoView({
+        block: window.matchMedia("(max-width: 960px)").matches
+          ? "start"
+          : "nearest",
+      });
+    }
+  }, [result]);
   const [save, setSave] = useState<number[] | null>(null);
   const [history, setHistory] = useState<{
     numbers: number[];
@@ -150,17 +161,12 @@ export function GeneratorPage() {
   return (
     <>
       <PageTitle
-        eyebrow="MAKE YOUR COMBINATION"
         title="번호 생성"
         description="원하는 생성 방식과 조건을 골라 새로운 조합을 만들어보세요."
       />
       <div className="generator-layout">
         <section className="card generator-form">
-          <span className="generator-mark">
-            <Dices size={31} />
-          </span>
-          <h2>오늘의 조합을 만들어볼까요?</h2>
-          <p className="muted">6가지 생성 방식 · 나에게 맞는 조건 설정</p>
+          <h2>생성 조건</h2>
           <form onSubmit={generate} noValidate>
             <fieldset
               className="form-stack generator-fields"
@@ -374,7 +380,9 @@ export function GeneratorPage() {
         </section>
         <section className="card generated-results" aria-busy={action.busy}>
           <div className="section-top">
-            <h2>생성된 조합</h2>
+            <h2 ref={resultHeading} tabIndex={-1}>
+              생성된 조합
+            </h2>
             {!!games.length && (
               <button
                 className="button primary-soft"

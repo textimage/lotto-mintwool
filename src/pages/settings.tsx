@@ -65,7 +65,7 @@ export function SettingsPage() {
   } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const action = useAction();
-  const { refresh, toast } = useApp();
+  const { refresh, toast, username } = useApp();
   const active =
     data?.latestJob && ["queued", "running"].includes(data.latestJob.status)
       ? data.latestJob
@@ -111,7 +111,6 @@ export function SettingsPage() {
   return (
     <>
       <PageTitle
-        eyebrow="PREFERENCES & DATA"
         title="설정"
         description="회차 데이터를 최신으로 유지하고, 나의 기록을 안전하게 관리하세요."
       />
@@ -166,15 +165,7 @@ export function SettingsPage() {
                   </span>
                 )}
               </div>
-              <div className="sync-options">
-                <SyncOption
-                  icon={<Database size={22} />}
-                  title="최초 데이터"
-                  description="1회부터 최신까지 전체 원본을 가져옵니다."
-                  button="전체 가져오기"
-                  disabled={action.busy || !!active}
-                  click={() => sync("initial")}
-                />
+              <div className="sync-latest">
                 <SyncOption
                   icon={<RefreshCw size={22} />}
                   title="최신 회차"
@@ -183,48 +174,61 @@ export function SettingsPage() {
                   disabled={action.busy || !!active}
                   click={() => sync("latest")}
                 />
-                <SyncOption
-                  icon={<CircleCheck size={22} />}
-                  title="누락 회차"
-                  description="결과가 미확정인 회차를 보충합니다."
-                  button="누락 회차 보충"
-                  disabled={action.busy || !!active}
-                  click={() => sync("missing")}
-                />
               </div>
-              <div className="range-sync">
-                <div>
-                  <strong>특정 범위 재조회</strong>
-                  <p>과거 데이터의 수정 사항을 다시 확인할 때 사용하세요.</p>
+              <details className="advanced-sync">
+                <summary>추가 수집 옵션</summary>
+                <div className="sync-options">
+                  <SyncOption
+                    icon={<Database size={22} />}
+                    title="최초 데이터"
+                    description="1회부터 최신까지 전체 원본을 가져옵니다."
+                    button="전체 가져오기"
+                    disabled={action.busy || !!active}
+                    click={() => sync("initial")}
+                  />
+                  <SyncOption
+                    icon={<CircleCheck size={22} />}
+                    title="누락 회차"
+                    description="결과가 미확정인 회차를 보충합니다."
+                    button="누락 회차 보충"
+                    disabled={action.busy || !!active}
+                    click={() => sync("missing")}
+                  />
                 </div>
-                <label>
-                  <span className="sr-only">재조회 시작 회차</span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                  />
-                </label>
-                <span>~</span>
-                <label>
-                  <span className="sr-only">재조회 종료 회차</span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={to || data.coverage.latest || ""}
-                    onChange={(e) => setTo(e.target.value)}
-                  />
-                </label>
-                <span>회</span>
-                <button
-                  className="button subtle"
-                  disabled={action.busy || !!active}
-                  onClick={() => sync("range")}
-                >
-                  재조회
-                </button>
-              </div>
+                <div className="range-sync">
+                  <div>
+                    <strong>특정 범위 재조회</strong>
+                    <p>과거 데이터의 수정 사항을 다시 확인할 때 사용하세요.</p>
+                  </div>
+                  <label>
+                    <span className="sr-only">재조회 시작 회차</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={from}
+                      onChange={(e) => setFrom(e.target.value)}
+                    />
+                  </label>
+                  <span>~</span>
+                  <label>
+                    <span className="sr-only">재조회 종료 회차</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={to || data.coverage.latest || ""}
+                      onChange={(e) => setTo(e.target.value)}
+                    />
+                  </label>
+                  <span>회</span>
+                  <button
+                    className="button subtle"
+                    disabled={action.busy || !!active}
+                    onClick={() => sync("range")}
+                  >
+                    재조회
+                  </button>
+                </div>
+              </details>
               {data.coverage.missing.length > 0 && (
                 <p className="footnote text-amber">
                   누락: {data.coverage.missing.slice(0, 30).join(", ")}
@@ -349,9 +353,11 @@ export function SettingsPage() {
                   <ShieldCheck size={21} className="muted" />
                 </div>
                 <div className="account-row">
-                  <div className="avatar">T</div>
+                  <div className="avatar">
+                    {username.slice(0, 1).toUpperCase()}
+                  </div>
                   <div>
-                    <strong>textimage</strong>
+                    <strong>{username}</strong>
                     <span>개인 계정</span>
                   </div>
                   <button
@@ -477,7 +483,8 @@ function SyncHistory() {
   if (loading && !data)
     return (
       <div className="loading" role="status">
-        <LoaderCircle className="spin" size={22} /> 수집 내역을 불러오는 중입니다.
+        <LoaderCircle className="spin" size={22} /> 수집 내역을 불러오는
+        중입니다.
       </div>
     );
   if (error) return <ErrorBox error={error} />;
@@ -523,8 +530,8 @@ function SyncHistory() {
           </div>
           <div className="job-meta">
             <span>
-              {job.processed.toLocaleString()} / {job.total.toLocaleString()} 처리 ·
-              {" "}저장·갱신 {job.saved.toLocaleString()}회
+              {job.processed.toLocaleString()} / {job.total.toLocaleString()}{" "}
+              처리 · 저장·갱신 {job.saved.toLocaleString()}회
             </span>
             <span>
               {job.fallbackCount > 0

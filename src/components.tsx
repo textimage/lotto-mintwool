@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   X,
-  MoreHorizontal,
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
@@ -75,12 +74,10 @@ export function Numbers({
   );
 }
 export function PageTitle({
-  eyebrow,
   title,
   description,
   children,
 }: {
-  eyebrow?: string;
   title: string;
   description?: string;
   children?: ReactNode;
@@ -88,7 +85,6 @@ export function PageTitle({
   return (
     <div className="page-title">
       <div>
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
         {description && <p className="page-description">{description}</p>}
       </div>
@@ -294,8 +290,16 @@ export function TicketCard({
   showRound?: boolean;
   renderGameActions?: (game: PurchaseGame, index: number) => ReactNode;
 }) {
+  const [manage, setManage] = useState(false);
+  const visible = ticket.matchingIndexes ?? ticket.games.map((_, i) => i);
+  const [chosen, setChosen] = useState(visible[0]);
+  const gameIndex = visible.includes(chosen) ? chosen : visible[0];
   return (
-    <article className="card ticket-card">
+    <article
+      className="card ticket-card"
+      id={"ticket-" + ticket.id}
+      tabIndex={-1}
+    >
       <div className="ticket-heading">
         <div className="ticket-title">
           {showRound && (
@@ -318,10 +322,39 @@ export function TicketCard({
                 : "직접 입력"}
           </span>
         </div>
-        {actions}
+        <button
+          className="text-link manage-toggle"
+          aria-expanded={manage}
+          onClick={() => setManage(!manage)}
+        >
+          관리
+        </button>
       </div>
+      {manage && (
+        <div className="ticket-management">
+          <div className="management-buttons">{actions}</div>
+          {renderGameActions && gameIndex !== undefined && (
+            <div className="management-games">
+              <select
+                aria-label="관리할 게임"
+                value={gameIndex}
+                onChange={(e) => setChosen(Number(e.target.value))}
+              >
+                {visible.map((i) => (
+                  <option value={i} key={i}>
+                    {gameLabel(i)}게임 · {ticket.games[i].numbers.join(" ")}
+                  </option>
+                ))}
+              </select>
+              <div className="management-buttons">
+                {renderGameActions(ticket.games[gameIndex], gameIndex)}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <div className="ticket-games">
-        {(ticket.matchingIndexes ?? ticket.games.map((_, i) => i)).map((i) => {
+        {visible.map((i) => {
           const game = ticket.games[i],
             result = ticket.results[i],
             known = result.status !== "pending" && result.status !== "missing";
@@ -356,20 +389,6 @@ export function TicketCard({
                   </small>
                 )}
               </div>
-              {renderGameActions && (
-                <details className="game-tools">
-                  <summary
-                    aria-label={gameLabel(i) + "게임 도구"}
-                    title="게임 도구"
-                  >
-                    <MoreHorizontal size={19} />
-                    <span className="sr-only">게임 도구</span>
-                  </summary>
-                  <div className="ticket-game-actions">
-                    {renderGameActions(game, i)}
-                  </div>
-                </details>
-              )}
             </div>
           );
         })}

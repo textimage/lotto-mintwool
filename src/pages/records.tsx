@@ -94,18 +94,13 @@ export function Dashboard() {
                   {dateLabel(data.nextDate)} 추첨
                   {!data.currentPurchase ? " · 0장" : ""}
                 </p>
-                {data.currentPurchase ? (
+                {data.currentPurchase && (
                   <Link
                     className="text-link"
                     to={"/purchases?drawNo=" + data.nextRound}
                   >
                     복권 {data.currentPurchase.ticketCount}장 · 구매{" "}
                     {data.currentPurchase.purchasedGames}게임{" "}
-                    <ArrowRight size={15} />
-                  </Link>
-                ) : (
-                  <Link className="text-link" to="/purchases?entry=1">
-                    {data.lastPurchase ? "이번 회차 복권 등록" : "첫 복권 등록"}{" "}
                     <ArrowRight size={15} />
                   </Link>
                 )}
@@ -328,14 +323,12 @@ export function Favorites() {
   return (
     <>
       <PageTitle
-        eyebrow="MY NUMBERS"
         title="보관 번호"
         description="마음에 드는 조합을 보관하고, 필요할 때 구매 기록에 담으세요."
       >
-        {!!data?.favorites.length && (
+        {data?.favorites.some((f) => selected.includes(f.id)) && (
           <button
             className="button subtle"
-            disabled={!data.favorites.some((f) => selected.includes(f.id))}
             onClick={() =>
               register(data.favorites.filter((f) => selected.includes(f.id)))
             }
@@ -440,12 +433,7 @@ export function Favorites() {
             <Empty
               title="아직 보관한 조합이 없어요"
               text="번호만 입력해도 저장할 수 있어요. 이름과 메모는 선택입니다."
-            >
-              <button className="button primary" onClick={() => setEdit("new")}>
-                <Plus size={17} />
-                번호 추가
-              </button>
-            </Empty>
+            />
           </section>
         ))
       )}

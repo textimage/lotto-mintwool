@@ -29,7 +29,7 @@ type Props = {
   ticket?: TicketView;
   seed?: ImportBatch;
   close: () => void;
-  openTicket: (id: string, saved?: boolean) => void;
+  openTicket: (id: string, savedDrawNo?: number) => void;
 };
 const meaningful = (d: PurchaseDraft) =>
   !!(
@@ -309,7 +309,7 @@ export function PurchaseEntry({ ticket, seed, close, openTicket }: Props) {
       );
       finish();
       refresh();
-      openTicket(saved.id, true);
+      openTicket(saved.id, saved.drawNo);
     } catch (e) {
       setError((e as Error).message);
       if (e instanceof ApiError && e.ticketId) setDuplicate(e.ticketId);

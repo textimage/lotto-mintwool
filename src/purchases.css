@@ -71,7 +71,6 @@
 .entry-game-line,
 .row-options,
 .entry-footer,
-.receipt-total,
 .favorite-pick {
   display: flex;
   gap: 10px;
@@ -80,7 +79,6 @@
 .list-filter-head,
 .entry-round,
 .entry-footer,
-.receipt-total,
 .list-summary {
   justify-content: space-between;
 }
@@ -166,10 +164,9 @@
   container: ticket / inline-size;
 }
 .ticket-games {
-  grid-template-columns: 1.2rem max-content minmax(5em, max-content) minmax(
-      12ch,
-      max-content
-    ) minmax(0, 1fr) auto;
+  grid-template-columns:
+    1.2rem max-content minmax(5em, max-content) minmax(12ch, max-content)
+    minmax(0, 1fr);
   column-gap: 10px;
 }
 .ticket-game-entry {
@@ -181,7 +178,7 @@
 }
 .scan-row.ticket-game {
   display: grid;
-  grid-column: 1 / -2;
+  grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
   min-width: 0;
@@ -221,16 +218,6 @@
   font-size: 12px;
   line-height: 1.5;
 }
-.ticket-game-entry > .game-tools:not([open]) {
-  grid-column: -2 / -1;
-  grid-row: 1;
-}
-.game-tools {
-  position: relative;
-  text-align: right;
-}
-.game-tools summary,
-.ticket-manage summary,
 .entry-memo summary {
   cursor: pointer;
   color: #514860;
@@ -238,28 +225,30 @@
   font-weight: 600;
   padding: 6px 2px;
 }
-.game-tools .ticket-game-actions {
-  margin: 0;
-  padding: 3px;
-  gap: 5px;
+.ticket-management {
+  padding: 10px 0;
+  border-block: 1px solid var(--border);
+  margin-bottom: 8px;
+  display: grid;
+  gap: 10px;
+}
+.management-games,
+.management-buttons {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
-.game-tools[open] {
-  grid-column: 1/-1;
-  text-align: left;
+.management-games select {
+  max-width: 100%;
+  min-width: 0;
 }
-.ticket-manage {
-  margin: 12px 0;
+.manage-toggle {
+  min-height: 36px;
 }
-.purchase-detail .receipt-total {
-  font-size: 16px;
-  font-weight: 700;
-  margin: 12px 0;
-}
-.purchase-detail .ticket-card {
-  box-shadow: none;
-  border: 0;
-  padding: 12px 0;
+.ticket-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .ticket-games .ball,
 .official-numbers .ball,
@@ -472,8 +461,6 @@
   .entry-round button,
   .row-edit,
   .filter-chip,
-  .game-tools summary,
-  .ticket-manage summary,
   .entry-memo summary {
     min-height: 44px;
   }
@@ -509,14 +496,6 @@
   .official-numbers .numbers {
     gap: 4px;
   }
-  .game-tools {
-    text-align: left;
-  }
-  .game-tools summary {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 8px;
-  }
   .entry-dialog .dialog-heading {
     padding: 12px 14px 8px;
   }
@@ -534,7 +513,7 @@
   }
   .favorite-pick {
     width: 100%;
-    justify-content: center;
+    justify-content: flex-start;
   }
   .favorite-pick .numbers {
     display: flex;
@@ -570,63 +549,17 @@
   font-size: 13px;
   color: #47414f;
 }
-.receipt-saved {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 3px 8px;
-  border-radius: 12px;
-  background: #e4f4e9;
-  color: #185d48;
-  font-size: 12px;
-  font-weight: 700;
-}
-.receipt-chips {
-  margin: 12px 0 6px;
-}
-.receipt-empty {
-  padding: 15px 4px;
-  color: #575362;
-}
-.receipt-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  background: white;
-  padding: 10px 0 4px;
-}
-.receipt-total {
-  flex-wrap: wrap;
-}
 .draft-clear {
   justify-self: end;
   min-height: 32px;
 }
-.ticket-game-entry .game-tools summary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  min-height: 36px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  line-height: 1;
-}
-.game-tools summary::marker {
-  content: "";
-}
 @media (max-width: 760px) {
-  .ticket-game-entry .game-tools summary {
+  .manage-toggle,
+  .management-games select {
     min-height: 44px;
-    min-width: 44px;
   }
   .scan-row .numbers {
     gap: 4px;
-  }
-  .purchase-detail .dialog-inner {
-    padding-bottom: 6px;
-  }
-  .receipt-footer {
-    padding: 9px 0 6px;
   }
 }
 @media (max-width: 365px) {
@@ -640,7 +573,7 @@
 
 @container ticket (max-width: 580px) {
   .ticket-games {
-    grid-template-columns: 1rem max-content minmax(0, 1fr) auto;
+    grid-template-columns: 1rem max-content minmax(0, 1fr);
     column-gap: 7px;
   }
   .ticket-game-entry {

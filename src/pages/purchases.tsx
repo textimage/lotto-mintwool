@@ -1,5 +1,5 @@
 import { WinningShopPanel } from "../winning-shops";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   useLocation,
@@ -29,7 +29,6 @@ import {
   type Meta,
 } from "../lib";
 import {
-  Dialog,
   Empty,
   ErrorBox,
   Loading,
@@ -68,15 +67,7 @@ const statuses = [
   ["tallying", "집계 중"],
   ["unpriced", "배당 산정 불가"],
 ];
-const polling = (d: { latestJob?: Meta["latestJob"] } | null) =>
-  d?.latestJob && ["running", "queued"].includes(d.latestJob.status)
-    ? 3000
-    : 60000;
-type Detail = {
-  ticket: TicketView;
-  draw: Draw | null;
-  latestJob: Meta["latestJob"];
-};
+type Detail = { ticket: TicketView };
 
 function RoundRefresh({ round }: { round: number }) {
   const { refresh, toast } = useApp();
@@ -187,15 +178,12 @@ export function Purchases() {
     editing = params.get("edit") === "1",
     entry = params.get("entry") === "1";
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
-  const [receiptFilter, setReceiptFilter] = useState("");
-  useEffect(() => setReceiptFilter(""), [ticketId]);
+  const scrolled = useRef("");
   const [history, setHistory] = useState<{
     numbers: number[];
     description: string;
   } | null>(null);
-  const [detailFilters, setDetailFilters] = useState(
-    !!month || !!round || (!!status && !["won", "unsettled"].includes(status)),
-  );
+  const [detailFilters, setDetailFilters] = useState(false);
   const action = useAction(),
     saveAction = useAction(),
     favorites = useApi<{ favorites: Favorite[] }>("/favorites");
@@ -219,12 +207,10 @@ export function Purchases() {
   const list = useApi<GroupedPurchases>("/purchases?" + query, 60000);
   const selection = useApi<Detail>(
     ticketId ? "/purchases/" + encodeURIComponent(ticketId) : null,
-    polling,
   );
   const selected = selection.data?.ticket;
   const state = location.state as {
     seed?: ImportBatch;
-    saved?: string;
     returnList?: boolean;
   } | null;
   useEffect(() => {
@@ -235,19 +221,24 @@ export function Purchases() {
         preventScrollReset: true,
       });
   }, [entry, state?.seed]);
-  const detailTotal = selected?.games.reduce((n, g) => n + g.quantity, 0) ?? 0;
-  const detailWon =
-    selected?.results.reduce(
-      (n, r, i) => n + (r.status === "won" ? selected.games[i].quantity : 0),
-      0,
-    ) ?? 0;
-  const detailIndexes =
-    selected?.results.flatMap((r, i) =>
-      !receiptFilter ||
-      (receiptFilter === "won" ? r.status === "won" : r.prizeTotal === null)
-        ? [i]
-        : [],
-    ) ?? [];
+  useEffect(() => {
+    if (!selected || editing || !ticketId) return;
+    focusTicketRound(selected.id, selected.drawNo);
+  }, [selected, editing, ticketId, navigate]);
+  useEffect(() => {
+    if (
+      !location.hash.startsWith("#ticket-") ||
+      !list.data ||
+      scrolled.current === location.key
+    )
+      return;
+    const node = document.getElementById(location.hash.slice(1));
+    if (node) {
+      scrolled.current = location.key;
+      node.focus({ preventScroll: true });
+      node.scrollIntoView({ block: "start" });
+    }
+  }, [list.data, location.hash, location.key, expanded]);
   function setFilter(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -260,7 +251,6 @@ export function Purchases() {
     kind: "entry" | "ticket" | "edit" | null,
     id?: string,
     replace = false,
-    saved = false,
   ) {
     if (kind === null && state?.returnList) {
       navigate(-1);
@@ -276,27 +266,72 @@ export function Purchases() {
       state: kind
         ? {
             returnList: !replace || !!state?.returnList,
-            ...(saved ? { saved: id } : {}),
           }
         : null,
       preventScrollReset: true,
     });
   }
-  function games(ticket: TicketView, detail = false) {
+  function focusTicketRound(id: string, drawNo: number) {
+    setExpanded((prev) => ({ ...prev, [drawNo]: true }));
+    navigate(
+      {
+        pathname: "/purchases",
+        search: "?drawNo=" + drawNo,
+        hash: "#ticket-" + id,
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  }
+  function openTicket(id: string, savedDrawNo?: number) {
+    if (savedDrawNo !== undefined) {
+      toast("복권을 저장했습니다.");
+      if (editing && state?.returnList && selected?.drawNo === savedDrawNo) {
+        navigate(-1);
+      } else {
+        focusTicketRound(id, savedDrawNo);
+      }
+    } else {
+      overlay("ticket", id, true);
+    }
+  }
+  function removeTicket(ticket: TicketView) {
+    if (!confirm("이 복권과 게임 기록을 삭제할까요?")) return;
+    void action.run(async () => {
+      await api("/purchases/" + ticket.id, "DELETE");
+      const next = new URLSearchParams(params);
+      if (
+        page > 1 &&
+        list.data?.groups.length === 1 &&
+        list.data.groups[0].tickets.length === 1
+      )
+        next.set("page", String(page - 1));
+      setParams(next, { replace: true, preventScrollReset: true });
+      refresh();
+      toast("복권을 삭제했습니다.");
+    });
+  }
+  function games(ticket: TicketView) {
     return (
       <TicketCard
         key={ticket.id}
         ticket={ticket}
         showRound={false}
         actions={
-          !detail && (
+          <>
             <button
-              className="text-link"
-              onClick={() => overlay("ticket", ticket.id)}
+              className="button subtle"
+              onClick={() => overlay("edit", ticket.id)}
             >
-              복권 전체 보기
+              복권 수정
             </button>
-          )
+            <button
+              className="button subtle danger"
+              disabled={action.busy}
+              onClick={() => removeTicket(ticket)}
+            >
+              복권 삭제
+            </button>
+          </>
         }
         renderGameActions={(game, i) => {
           const key = numberCombinationKey(game.numbers),
@@ -346,13 +381,7 @@ export function Purchases() {
   }
   return (
     <>
-      <PageTitle
-        title="내 복권"
-        description="회차별로 내가 산 번호와 당첨 결과를 확인하세요."
-      >
-        <Link className="button subtle" to="/favorites">
-          보관 번호
-        </Link>
+      <PageTitle title="내 복권">
         <button className="button primary" onClick={() => overlay("entry")}>
           <Plus size={17} />
           복권 등록
@@ -425,9 +454,13 @@ export function Purchases() {
         )}
         <div className="list-summary">
           <span>
+            {round && <strong>제{round}회 · </strong>}
+            {month && <strong>{month} · </strong>}
+            {status && !["won", "unsettled"].includes(status) && (
+              <strong>{statuses.find(([v]) => v === status)?.[1]} · </strong>
+            )}
             {list.data
-              ? list.data.total +
-                "회차 · " +
+              ? (round ? "" : list.data.total + "회차 · ") +
                 (status
                   ? "일치 " +
                     list.data.totalGames +
@@ -450,6 +483,8 @@ export function Purchases() {
           )}
         </div>
       </section>
+      {action.error && <ErrorBox error={action.error} />}
+      {selection.error && <ErrorBox error={selection.error} />}
       {list.error && <ErrorBox error={list.error} />}
       {favorites.error && (
         <button className="text-link" onClick={refresh}>
@@ -474,30 +509,15 @@ export function Purchases() {
                   ? "선택한 월·회차·결과를 변경해 보세요."
                   : "종이 복권의 QR이나 온라인 구매내역으로 시작하세요."
               }
-            >
-              {month || round || status ? (
-                <button
-                  className="button subtle"
-                  onClick={() => setParams({}, { replace: true })}
-                >
-                  전체 복권 보기
-                </button>
-              ) : (
-                <button
-                  className="button primary"
-                  onClick={() => overlay("entry")}
-                >
-                  첫 복권 등록
-                </button>
-              )}
-            </Empty>
+            />
           </section>
         ) : (
           <div className="ticket-list">
             {list.data.groups.map((g) => {
               const open =
                 expanded[g.drawNo] ??
-                list.data!.latestRounds.includes(g.drawNo);
+                (list.data!.groups.length === 1 ||
+                  g.drawNo === list.data!.latestRounds[0]);
               return (
                 <section
                   key={g.drawNo}
@@ -558,131 +578,15 @@ export function Purchases() {
           key="new"
           seed={state?.seed}
           close={() => overlay(null, undefined, true)}
-          openTicket={(id, saved) => overlay("ticket", id, true, saved)}
+          openTicket={openTicket}
         />
-      )}
-      {ticketId && (!selected || !editing) && (
-        <Dialog
-          title={selected ? "제" + selected.drawNo + "회 내 복권" : "내 복권"}
-          close={() => overlay(null, undefined, true)}
-          className="purchase-detail"
-        >
-          {selection.error ? (
-            <ErrorBox error={selection.error} />
-          ) : !selected ? (
-            <Loading />
-          ) : (
-            <>
-              <p className="datechip">
-                {dateLabel(selected.drawDate)} 추첨{" "}
-                {state?.saved === ticketId && (
-                  <span role="status" className="receipt-saved">
-                    저장 완료
-                  </span>
-                )}
-              </p>
-              <div className="receipt-total">
-                <strong>
-                  구매 {detailTotal}게임
-                  {detailWon > 0 ? " · 당첨 " + detailWon + "게임" : ""}
-                </strong>
-                <span>
-                  {selected.unsettledGames === detailTotal
-                    ? selected.results[0].label
-                    : "확정 " + money(selected.confirmedPrize)}
-                  {selected.unsettledGames > 0
-                    ? " · 미확정 " + selected.unsettledGames + "게임"
-                    : ""}
-                </span>
-              </div>
-              <OfficialNumbers
-                draw={selection.data!.draw}
-                round={selected.drawNo}
-              />
-              <div
-                className="filter-chips receipt-chips"
-                role="group"
-                aria-label="이 복권 결과"
-              >
-                {[
-                  ["", "전체 " + detailTotal],
-                  ["won", "당첨 확정 " + detailWon],
-                  ["unsettled", "미확정 " + selected.unsettledGames],
-                ].map(([v, l]) => (
-                  <button
-                    key={v}
-                    className="filter-chip"
-                    aria-pressed={receiptFilter === v}
-                    onClick={() => setReceiptFilter(v)}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-              {detailIndexes.length ? (
-                games({ ...selected, matchingIndexes: detailIndexes }, true)
-              ) : (
-                <p className="receipt-empty">이 조건에 맞는 게임이 없습니다.</p>
-              )}
-              <details className="ticket-manage">
-                <summary>복권 관리</summary>
-                <div className="inline">
-                  <button
-                    className="button subtle"
-                    onClick={() => overlay("edit", selected.id, true)}
-                  >
-                    복권 수정
-                  </button>
-                  <button
-                    className="button subtle danger"
-                    disabled={action.busy}
-                    onClick={() => {
-                      if (confirm("이 복권과 게임 기록을 삭제할까요?"))
-                        void action.run(async () => {
-                          await api("/purchases/" + selected.id, "DELETE");
-                          refresh();
-                          if (
-                            list.data?.groups.length === 1 &&
-                            list.data.groups[0].tickets.length === 1 &&
-                            page > 1
-                          ) {
-                            const p = new URLSearchParams(params);
-                            p.delete("ticket");
-                            p.set("page", String(page - 1));
-                            setParams(p, { replace: true });
-                          } else overlay(null, undefined, true);
-                          toast("복권을 삭제했습니다.");
-                        });
-                    }}
-                  >
-                    복권 삭제
-                  </button>
-                </div>
-              </details>
-              <div className="form-footer receipt-footer">
-                <button
-                  className="button subtle"
-                  onClick={() => overlay(null, undefined, true)}
-                >
-                  목록으로
-                </button>
-                <button
-                  className="button primary"
-                  onClick={() => overlay("entry", undefined, true)}
-                >
-                  한 장 더 등록
-                </button>
-              </div>
-            </>
-          )}
-        </Dialog>
       )}
       {ticketId && selected && editing && (
         <PurchaseEntry
           key={selected.id}
           ticket={selected}
-          close={() => overlay("ticket", selected.id, true)}
-          openTicket={(id, saved) => overlay("ticket", id, true, saved)}
+          close={() => overlay(null, undefined, true)}
+          openTicket={openTicket}
         />
       )}
       {history && (

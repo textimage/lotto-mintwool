@@ -32,7 +32,6 @@ export function HistoryPage() {
   return (
     <>
       <PageTitle
-        eyebrow="HISTORICAL MATCH"
         title="과거 번호 대조"
         description="나의 조합을 과거 추첨 결과와 비교해 보세요."
       />
@@ -72,7 +71,6 @@ export function DrawsPage() {
   return (
     <>
       <PageTitle
-        eyebrow="DRAW ARCHIVE"
         title="공식 추첨 결과"
         description="첫 회부터 최신까지, 추첨 결과와 등수별 배당을 확인하세요."
       >
@@ -98,15 +96,17 @@ export function DrawsPage() {
           />
           <button className="button primary-soft">검색</button>
         </form>
-        <button
-          className="button subtle draw-reset"
-          onClick={() => {
-            setInput("");
-            update("round", "");
-          }}
-        >
-          전체 보기
-        </button>
+        {(query || input) && (
+          <button
+            className="button subtle draw-reset"
+            onClick={() => {
+              setInput("");
+              update("round", "");
+            }}
+          >
+            검색 초기화
+          </button>
+        )}
         {data && (
           <span className="filter-count">
             총 <strong>{data.total.toLocaleString()}</strong>회차
@@ -129,14 +129,21 @@ export function DrawsPage() {
                         <th>당첨번호 + 보너스</th>
                         <th>1등 게임당 배당</th>
                         <th>수집 상태</th>
-                        <th></th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.draws.map((draw) => (
                         <tr key={draw.drawNo}>
                           <td>
-                            <strong>제 {draw.drawNo}회</strong>
+                            <button
+                              className="draw-open text-link"
+                              aria-label={`${draw.drawNo}회 상세 결과`}
+                              onClick={() =>
+                                update("detail", String(draw.drawNo))
+                              }
+                            >
+                              제 {draw.drawNo}회 <ChevronRight size={15} />
+                            </button>
                             <small>{dateLabel(draw.drawDate)}</small>
                           </td>
                           <td>
@@ -173,18 +180,6 @@ export function DrawsPage() {
                                 ? "동행복권"
                                 : "GitHub"}
                             </small>
-                          </td>
-                          <td>
-                            <button
-                              className="button subtle"
-                              onClick={() =>
-                                update("detail", String(draw.drawNo))
-                              }
-                              aria-label={`${draw.drawNo}회 상세 결과`}
-                            >
-                              상세
-                              <ChevronRight size={15} />
-                            </button>
                           </td>
                         </tr>
                       ))}
@@ -223,12 +218,6 @@ export function DrawsPage() {
           className="draw-detail-dialog"
         >
           <div className="draw-detail">
-            <Link
-              className="button primary-soft"
-              to={"/purchases?drawNo=" + detail.drawNo}
-            >
-              이 회차의 내 복권
-            </Link>
             <Numbers numbers={detail.numbers} bonus={detail.bonusNumber} />
             <div className="table-scroll">
               <table className="data-table draw-detail-table">
@@ -273,46 +262,49 @@ export function DrawsPage() {
               </table>
             </div>
             <WinningShopPanel key={detail.drawNo} round={detail.drawNo} />
-            <p className="footnote">
-              출처:{" "}
-              {detail.source === "official"
-                ? "동행복권 공식 API"
-                : "lottogo-python"}{" "}
-              · 당첨금 합계는 세전 배당 기준입니다.
-            </p>
-            {taxRule && (
-              <p className="footnote tax-basis">
-                세후 계산 기준: {detail.drawDate.slice(0, 4)}년 추첨 당시 기준 ·{" "}
-                {money(taxRule.exemptLimit)} 이하 비과세 · 지방세 포함{" "}
-                {taxRule.higherRateThreshold === null
-                  ? "22% 단일 세율"
-                  : `${money(taxRule.higherRateThreshold)} 이하분 22%, 초과분 33%`}
-                .
-                <br />
-                공시 배당에 당시 세율을 적용한 예상액입니다. 실제
-                수령일·필요경비·지급기관의 세액 절사 차이는 포함하지 않으며,
-                계산한 세액의 원 미만은 버립니다.{" "}
-                <a
-                  className="text-link"
-                  href={
-                    detail.drawDate < "2004-01-01"
-                      ? "https://law.go.kr/LSW/lsInfoP.do?lsiSeq=1138"
-                      : detail.drawDate < "2023-01-01"
-                        ? "https://taxlaw.nts.go.kr/qt/USEQTA002P.do?ntstDcmId=010000000000042752"
-                        : "https://www.dhlottery.co.kr/guide/wnrGuide?tab=3"
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  기준 안내
-                </a>
+            <details className="draw-provenance">
+              <summary>출처와 세후 계산 기준</summary>
+              <p className="footnote">
+                출처:{" "}
+                {detail.source === "official"
+                  ? "동행복권 공식 API"
+                  : "lottogo-python"}{" "}
+                · 당첨금 합계는 세전 배당 기준입니다.
               </p>
-            )}
-            {detail.sourceCommit && (
-              <p className="commit-label">
-                원본 커밋 {detail.sourceCommit.slice(0, 12)}
-              </p>
-            )}
+              {taxRule && (
+                <p className="footnote tax-basis">
+                  세후 계산 기준: {detail.drawDate.slice(0, 4)}년 추첨 당시 기준
+                  · {money(taxRule.exemptLimit)} 이하 비과세 · 지방세 포함{" "}
+                  {taxRule.higherRateThreshold === null
+                    ? "22% 단일 세율"
+                    : `${money(taxRule.higherRateThreshold)} 이하분 22%, 초과분 33%`}
+                  .
+                  <br />
+                  공시 배당에 당시 세율을 적용한 예상액입니다. 실제
+                  수령일·필요경비·지급기관의 세액 절사 차이는 포함하지 않으며,
+                  계산한 세액의 원 미만은 버립니다.{" "}
+                  <a
+                    className="text-link"
+                    href={
+                      detail.drawDate < "2004-01-01"
+                        ? "https://law.go.kr/LSW/lsInfoP.do?lsiSeq=1138"
+                        : detail.drawDate < "2023-01-01"
+                          ? "https://taxlaw.nts.go.kr/qt/USEQTA002P.do?ntstDcmId=010000000000042752"
+                          : "https://www.dhlottery.co.kr/guide/wnrGuide?tab=3"
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    기준 안내
+                  </a>
+                </p>
+              )}
+              {detail.sourceCommit && (
+                <p className="commit-label">
+                  원본 커밋 {detail.sourceCommit.slice(0, 12)}
+                </p>
+              )}
+            </details>
           </div>
         </Dialog>
       )}
@@ -361,7 +353,6 @@ export function StatisticsPage() {
   return (
     <>
       <PageTitle
-        eyebrow="NUMBER INSIGHTS"
         title="번호 통계"
         description="과거 기록에 담긴 번호의 빈도와 분포를 살펴보세요."
       >
@@ -431,7 +422,7 @@ export function StatisticsPage() {
                       <small>회</small>
                     </strong>
                     <span className="frequency-gap">
-                      {f.gap === null ? "출현 기록 없음" : f.gap + "회 전"}
+                      {f.gap === null ? "기록 없음" : f.gap + "회 전"}
                     </span>
                   </div>
                 ))}

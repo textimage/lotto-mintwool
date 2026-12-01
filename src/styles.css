@@ -24,6 +24,7 @@
   --surface-soft: #f7f7f9;
   --success: #17856a;
 }
+
 * {
   box-sizing: border-box;
 }
@@ -1098,18 +1099,6 @@ label .field-hint {
 }
 .ticket-game-entry {
   min-width: 0;
-}
-.ticket-game-actions {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px 0 3px;
-}
-.ticket-game-actions .button {
-  min-width: 0;
-  font-size: 11px;
-  padding: 6px 9px;
 }
 .purchase-favorites-error {
   margin-bottom: 12px;
@@ -2434,11 +2423,10 @@ label .field-hint {
     font-size: 13px;
   }
   .sidebar {
-    transform: translateX(-100%);
-    transition: transform 0.2s;
+    display: none;
   }
   .sidebar.open {
-    transform: translateX(0);
+    display: flex;
   }
   .mobile-menu {
     display: inline-flex;
@@ -2859,15 +2847,6 @@ label .field-hint {
     font-size: 14px;
   }
 }
-@media (max-width: 760px) {
-  .sidebar:not(.open) {
-    visibility: hidden;
-    pointer-events: none;
-  }
-  .sidebar.open {
-    visibility: visible;
-  }
-}
 .purchase-round-group {
   padding: 0;
   overflow: hidden;
@@ -3199,10 +3178,6 @@ label .field-hint {
     text-align: right;
     line-height: 1.7;
   }
-  .ticket-game-actions .button {
-    flex: 1 1 auto;
-    min-height: 44px;
-  }
 }
 @container favorites (max-width: 740px) {
   .favorite-card {
@@ -3367,5 +3342,222 @@ label .field-hint {
   .history-lookup .history-summary .rank-counts span {
     flex-direction: column;
     gap: 2px;
+  }
+}
+.login-brand {
+  margin: 0 0 8px;
+}
+.login-brand .brand {
+  font-size: 22px;
+}
+@media (min-width: 761px) {
+  .topbar {
+    display: none;
+  }
+  .main-content {
+    padding-top: 24px;
+  }
+}
+.breadcrumb > span {
+  color: var(--text);
+  font-weight: 650;
+  font-size: 14px;
+}
+.history-results > .card:only-child {
+  margin-top: 12px;
+}
+.advanced-sync {
+  margin-top: 12px;
+}
+.advanced-sync > summary,
+.draw-provenance > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.advanced-sync .sync-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.draw-provenance {
+  margin-top: 10px;
+}
+.draw-provenance p {
+  margin: 4px 0;
+}
+.draw-open {
+  min-height: 36px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.draw-archive {
+  container: draws / inline-size;
+}
+.draw-table {
+  min-width: 0;
+}
+.draw-detail-dialog {
+  container: drawdetail / inline-size;
+}
+.generated-results h2 {
+  scroll-margin-block: 18px 95px;
+}
+@container draws (max-width: 665px) {
+  .draw-table,
+  .draw-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .draw-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .draw-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--border);
+  }
+  .draw-table td {
+    padding: 0;
+    border: 0;
+  }
+  .draw-table td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+  }
+  .draw-table .numbers {
+    gap: 4px;
+  }
+  .draw-table .ball.small {
+    width: 29px;
+    height: 29px;
+  }
+  .draw-table .draw-open {
+    min-height: 44px;
+  }
+  .draw-table td small {
+    margin: 0;
+    font-size: 11px;
+  }
+  .draw-table td:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .draw-table td:nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .draw-table td:nth-child(3)::before {
+    content: "1등 게임당 ";
+  }
+  .draw-table td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+  }
+}
+@container drawdetail (max-width: 575px) {
+  .draw-detail-table,
+  .draw-detail-table tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .draw-detail-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .draw-detail-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .draw-detail .draw-detail-table td {
+    border: 0;
+    padding: 0;
+    font-size: 12px;
+    white-space: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  .draw-detail-table td:first-child {
+    font-weight: 700;
+  }
+  .draw-detail-table .rank-dot {
+    display: none;
+  }
+  .draw-detail-table td:nth-child(2) {
+    text-align: right;
+  }
+  .draw-detail-table td:nth-child(4) {
+    text-align: right;
+  }
+  .draw-detail-table td:nth-child(2)::before {
+    content: "당첨 게임 ";
+  }
+  .draw-detail-table td:nth-child(3)::before {
+    content: "세전 ";
+  }
+  .draw-detail-table td:nth-child(4)::before {
+    content: "예상 세후 ";
+  }
+}
+@container favorites (max-width: 740px) {
+  .favorite-card {
+    padding: 14px;
+    gap: 8px;
+  }
+  .favorite-pick,
+  .favorite-heading,
+  .favorite-actions {
+    justify-self: stretch;
+    justify-content: flex-start;
+    width: auto;
+  }
+  .favorite-heading h2 {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .favorite-actions .button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+@container favorites (max-width: 340px) {
+  .favorite-actions {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    justify-content: start;
+  }
+}
+@media (max-width: 760px) {
+  .frequency-grid {
+    grid-template-columns: repeat(auto-fit, minmax(45px, 1fr));
+    gap: 14px 5px;
+  }
+  .frequency-gap {
+    font-size: 11px;
+  }
+  .frequency-item .ball {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
   }
 }

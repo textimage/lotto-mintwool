@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type FormEvent } from "react";
+import React, { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -31,9 +31,11 @@ import {
   AppProvider,
   useApp,
   useApi,
+  useMediaQuery,
   syncPollingInterval,
   type Meta,
 } from "./lib";
+import { PageTitle } from "./components";
 import { Dashboard, Favorites } from "./pages/records";
 import { Purchases } from "./pages/purchases";
 import { HistoryPage, DrawsPage, StatisticsPage } from "./pages/analysis";
@@ -56,7 +58,7 @@ const navigation = [
 function ToolsPage() {
   return (
     <>
-      <h1>번호 도구</h1>
+      <PageTitle title="번호 도구" />
       <div className="tools-list">
         {navigation
           .filter((n) =>
@@ -144,6 +146,9 @@ function Login({
   return (
     <main className="login-page">
       <form onSubmit={submit} className="login-form">
+        <h1 className="login-brand">
+          <Logo />
+        </h1>
         <label>
           아이디
           <input
@@ -192,19 +197,54 @@ function Shell({ username }: { username: string }) {
   const location = useLocation();
   const { logout, toast } = useApp();
   const meta = useApi<Meta>("/meta", syncPollingInterval);
+  const mobile = useMediaQuery("(max-width: 760px)");
+  const drawer = mobile && menu;
+  const sidebar = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setMenu(false);
+    window.scrollTo(0, 0);
   }, [location.pathname]);
   useEffect(() => {
-    const close = (event: KeyboardEvent) => {
+    if (!mobile) setMenu(false);
+  }, [mobile]);
+  useEffect(() => {
+    if (!drawer) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const initialFocus = requestAnimationFrame(() => {
+      closeButton.current?.focus({ preventScroll: true });
+    });
+    const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenu(false);
+      if (event.key !== "Tab" || !sidebar.current) return;
+      const items = [
+        ...sidebar.current.querySelectorAll<HTMLElement>(
+          "a[href],button:not(:disabled)",
+        ),
+      ].filter((el) => el.getClientRects().length);
+      const first = items[0],
+        last = items.at(-1);
+      if (!sidebar.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
     };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, []);
-  const current =
-    navigation.find((n) => n.path === location.pathname)?.name ??
-    (location.pathname === "/tools" ? "번호 도구" : "로또 6/45");
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      cancelAnimationFrame(initialFocus);
+      window.removeEventListener("keydown", handleKey);
+      document.body.style.overflow = previous;
+      trigger.current?.focus({ preventScroll: true });
+    };
+  }, [drawer]);
   async function signout() {
     try {
       await api("/auth/logout", "POST", {});
@@ -215,18 +255,28 @@ function Shell({ username }: { username: string }) {
   }
   return (
     <div className="app-layout">
-      {menu && (
+      {drawer && (
         <button
+          tabIndex={-1}
           className="mobile-backdrop"
           aria-label="메뉴 닫기"
           onClick={() => setMenu(false)}
         />
       )}
-      <aside className={"sidebar" + (menu ? " open" : "")}>
-        <Link to="/" className="brand-link">
+      <aside
+        ref={sidebar}
+        id="site-menu"
+        role={drawer ? "dialog" : undefined}
+        aria-modal={drawer || undefined}
+        aria-label="사이트 메뉴"
+        inert={mobile && !drawer}
+        className={"sidebar" + (drawer ? " open" : "")}
+      >
+        <Link to="/" className="brand-link" onClick={() => setMenu(false)}>
           <Logo />
         </Link>
         <button
+          ref={closeButton}
           className="mobile-close icon-button"
           aria-label="메뉴 닫기"
           onClick={() => setMenu(false)}
@@ -241,6 +291,7 @@ function Shell({ username }: { username: string }) {
                 <p className="nav-section second">데이터와 도구</p>
               )}
               <NavLink
+                onClick={() => setMenu(false)}
                 to={item.path}
                 end={item.path === "/"}
                 className={({ isActive }) =>
@@ -286,10 +337,13 @@ function Shell({ username }: { username: string }) {
           </div>
         </div>
       </aside>
-      <div className="app-main">
+      <div className="app-main" inert={drawer}>
         <header className="topbar">
           <div className="breadcrumb">
             <button
+              ref={trigger}
+              aria-controls="site-menu"
+              aria-expanded={drawer}
               className="mobile-menu icon-button"
               aria-label="메뉴 열기"
               onClick={() => setMenu(true)}
@@ -297,8 +351,6 @@ function Shell({ username }: { username: string }) {
               <Menu size={23} />
             </button>
             <span>로또 6/45</span>
-            <ChevronRight size={14} />
-            <strong>{current}</strong>
           </div>
         </header>
         <main className="main-content">
@@ -314,9 +366,6 @@ function Shell({ username }: { username: string }) {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-          <footer className="app-footer">
-            <span>로또 6/45</span>
-          </footer>
         </main>
         <nav className="bottom-nav" aria-label="빠른 이동">
           {[
@@ -330,7 +379,7 @@ function Shell({ username }: { username: string }) {
               path: "/purchases",
               name: "내 복권",
               icon: Ticket,
-              active: ["/purchases", "/favorites"].includes(location.pathname),
+              active: location.pathname === "/purchases",
             },
             {
               path: "/tools",
