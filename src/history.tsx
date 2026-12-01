@@ -161,7 +161,7 @@ export function HistoryLookup({
             error:
               error instanceof Error
                 ? error.message
-                : "과거 결과를 불러오지 못했습니다.",
+                : "당첨이력을 불러오지 못했습니다.",
           });
       }
     }, 250);
@@ -277,12 +277,11 @@ export function HistoryLookup({
         {loading ? (
           <div className="loading" role="status">
             <LoaderCircle className="spin" size={22} />
-            과거 결과와 비교하고 있습니다.
+            당첨이력을 조회하고 있습니다.
           </div>
         ) : data ? (
           <>
             <div className="history-caption">
-              <span className="badge neutral">과거 대조 결과</span>
               <span>
                 {data.compared.toLocaleString()}회차와 비교한 기록입니다.
               </span>
@@ -328,7 +327,7 @@ export function HistoryLookup({
                           <th>회차 / 추첨일</th>
                           <th>당첨번호 + 보너스</th>
                           <th>일치 개수</th>
-                          <th>대조 결과</th>
+                          <th>일치 결과</th>
                           <th>당시 게임당 배당</th>
                         </tr>
                       </thead>
@@ -353,7 +352,7 @@ export function HistoryLookup({
                                 <small>보너스 일치</small>
                               )}
                             </td>
-                            <td data-label="대조 결과">
+                            <td data-label="일치 결과">
                               <Badge result={result} />
                             </td>
                             <td
@@ -389,8 +388,8 @@ export function HistoryLookup({
                 />
               )}
               <p className="footnote">
-                과거 번호의 조건 일치와 당시 배당을 보여주는 비교입니다. 구매
-                집계에는 구입한 번호만 반영됩니다.
+                조회한 번호가 과거 추첨에서 일치한 등수와 당시 게임당
+                배당입니다. 구매 집계에는 구입한 복권만 반영됩니다.
               </p>
             </section>
           </>
@@ -420,7 +419,7 @@ export function HistoryDialog({
 }) {
   return (
     <Dialog
-      title="과거 번호 대조"
+      title="당첨이력"
       description={description}
       className="history-dialog"
       close={close}

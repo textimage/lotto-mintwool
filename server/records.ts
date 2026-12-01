@@ -251,7 +251,7 @@ export function history(store: Store, input: HistoryQuery) {
   const page = input.page ?? 1;
   const pageSize = 25;
   return {
-    label: "과거 대조 결과",
+    label: "당첨이력",
     numbers,
     compared: draws.length,
     hits: hits.length,

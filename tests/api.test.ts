@@ -516,7 +516,7 @@ function harness() {
   return { store, call, login, app, getCookie: () => cookie };
 }
 
-test("generation API preserves old clients and authenticates all algorithm requests", async () => {
+test("random generation accepts default and explicit requests and never saves a ticket", async () => {
   const h = harness();
   try {
     assert.equal((await h.call("/generate", "POST", {})).status, 401);
@@ -532,58 +532,37 @@ test("generation API preserves old clients and authenticates all algorithm reque
       ).status,
       403,
     );
-    const legacy = await h.call("/generate", "POST", {
+    const response = await h.call("/generate", "POST", {
       included: [7],
       excluded: [1],
     });
-    assert.equal(legacy.status, 200);
-    const original = await legacy.json();
-    assert.equal(original.games.length, 5);
-    assert.equal(original.metadata.options.algorithm, "random");
-    assert.equal(original.metadata.analysis, null);
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.games.length, 5);
+    assert.equal(
+      new Set(result.games.map((game: number[]) => game.join(","))).size,
+      5,
+    );
+    assert.equal(result.metadata.options.algorithm, "random");
+    assert.equal(result.metadata.analysis, null);
     assert.ok(
-      original.games.every(
+      result.games.every(
         (game: number[]) => game.includes(7) && !game.includes(1),
       ),
     );
-    for (const algorithm of [
-      "random",
-      "hot",
-      "cold",
-      "overdue",
-      "balanced",
-      "statistical",
-    ]) {
-      const response = await h.call("/generate", "POST", {
-        algorithm,
-        count: 3,
-        included: [7, 22],
-        span: "10",
-      });
-      assert.equal(response.status, 200, algorithm);
-      const result = await response.json();
-      assert.equal(result.games.length, 3);
-      assert.equal(result.metadata.options.algorithm, algorithm);
-      assert.equal(
-        new Set(result.games.map((game: number[]) => game.join(","))).size,
-        3,
-      );
-    }
-    const balance = {
-      oddCount: 3,
-      ranges: Array.from({ length: 5 }, () => ({ min: 0, max: 2 })),
-    };
+    h.store.sql.prepare("DELETE FROM draws").run();
     const fixed = await h.call("/generate", "POST", {
-      algorithm: "hot",
+      algorithm: "random",
       count: 1,
       included: [1, 2, 11, 12, 21, 22],
-      balance,
     });
     assert.equal(fixed.status, 200);
-    const result = await fixed.json();
-    assert.deepEqual(result.games, [[1, 2, 11, 12, 21, 22]]);
-    assert.deepEqual(result.metadata.options.balance, balance);
-    assert.equal(result.metadata.possibleCombinations, 1);
+    const single = await fixed.json();
+    assert.deepEqual(single.games, [[1, 2, 11, 12, 21, 22]]);
+    assert.deepEqual(single.details, [
+      { oddCount: 3, rangeCounts: [2, 2, 2, 0, 0] },
+    ]);
+    assert.equal(single.metadata.possibleCombinations, 1);
     assert.equal(
       (await (await h.call("/favorites")).json()).favorites.length,
       0,
@@ -594,73 +573,33 @@ test("generation API preserves old clients and authenticates all algorithm reque
   }
 });
 
-test("generation API validates shapes, cross-field constraints and reports unavailable data", async () => {
+test("generation rejects retired algorithms, their settings and invalid random requests", async () => {
   const h = harness();
   try {
     await h.login();
     for (const body of [
-      { algorithm: "unknown" },
-      { span: "20" },
+      ...["hot", "cold", "overdue", "balanced", "statistical", "unknown"].map(
+        (algorithm) => ({ algorithm }),
+      ),
+      {
+        algorithm: "random",
+        balance: {
+          oddCount: 3,
+          ranges: Array.from({ length: 5 }, () => ({ min: 0, max: 2 })),
+        },
+      },
+      { span: "100" },
+      { scoreWeights: { frequency: 40, recent: 30, overdue: 30 } },
       { count: 21 },
       { included: [1, 1] },
       { excluded: [46] },
       { included: [7], excluded: [7] },
-      { balance: { oddCount: 3, ranges: [] } },
-      {
-        balance: {
-          oddCount: 7,
-          ranges: Array.from({ length: 5 }, () => ({ min: 0, max: 2 })),
-        },
-      },
-      {
-        balance: {
-          oddCount: null,
-          ranges: Array.from({ length: 5 }, () => ({ min: 3, max: 2 })),
-        },
-      },
-      {
-        algorithm: "statistical",
-        scoreWeights: { frequency: 0, recent: 0, overdue: 0 },
-      },
-      {
-        algorithm: "statistical",
-        scoreWeights: { frequency: 101, recent: 0, overdue: 0 },
-      },
-      { algorithm: "balanced", included: [1, 3, 5, 7] },
       { count: 2, included: [1, 2, 3, 4, 5, 6] },
     ]) {
       const response = await h.call("/generate", "POST", body);
       assert.equal(response.status, 400, JSON.stringify(body));
       assert.ok((await response.json()).error);
     }
-    h.store.upsertDraw({ ...draw(1243), status: "numbers_only" });
-    const partial = await (
-      await h.call("/generate", "POST", {
-        algorithm: "statistical",
-        scoreWeights: { frequency: 10, recent: 20, overdue: 30 },
-      })
-    ).json();
-    assert.deepEqual(partial.metadata.analysis, {
-      span: "100",
-      count: 2,
-      fromDraw: 1243,
-      toDraw: 1245,
-      missingCount: 1,
-      limited: true,
-    });
-    assert.equal(partial.metadata.numberScores[0].count, 2);
-    assert.equal(partial.metadata.numberScores[6].count, 0);
-    h.store.sql.prepare("DELETE FROM draws").run();
-    for (const algorithm of ["hot", "cold", "overdue", "statistical"]) {
-      const response = await h.call("/generate", "POST", { algorithm });
-      assert.equal(response.status, 400);
-      assert.match((await response.json()).error, /설정에서 데이터를/);
-    }
-    for (const algorithm of ["random", "balanced"])
-      assert.equal(
-        (await h.call("/generate", "POST", { algorithm })).status,
-        200,
-      );
   } finally {
     h.store.close();
   }

@@ -506,5 +506,7 @@ export function generateNumbers(
   excluded: number[] = [],
   random: () => number = Math.random,
 ): number[][] {
-  return generateCombinations({ count, included, excluded }, [], random).games;
+  return generateCombinations({ count, included, excluded }, (limit) =>
+    Math.floor(random() * limit),
+  ).games;
 }

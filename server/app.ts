@@ -9,12 +9,7 @@ import { join } from "node:path";
 import type { IncomingMessage } from "node:http";
 import { Store, FavoriteDuplicateError } from "./db.js";
 import { SyncEngine, createBackup } from "./sync.js";
-import {
-  GENERATION_ALGORITHM_IDS,
-  GENERATION_SPANS,
-  generateCombinations,
-  generationAlgorithm,
-} from "../shared/generator.js";
+import { generateCombinations } from "../shared/generator.js";
 import {
   numbersSchema,
   gameSchema,
@@ -627,43 +622,14 @@ export function createApp(
   });
   app.post("/api/generate", async (c) => {
     const input = z
-      .object({
+      .strictObject({
+        algorithm: z.string().optional(),
         count: z.number().int().min(1).max(20).default(5),
         included: z.array(z.number().int()).default([]),
         excluded: z.array(z.number().int()).default([]),
-        algorithm: z.enum(GENERATION_ALGORITHM_IDS).default("random"),
-        span: z.enum(GENERATION_SPANS).default("100"),
-        balance: z
-          .object({
-            oddCount: z.number().int().min(0).max(6).nullable(),
-            ranges: z
-              .array(
-                z.object({
-                  min: z.number().int().min(0).max(6),
-                  max: z.number().int().min(0).max(6),
-                }),
-              )
-              .length(5),
-          })
-          .optional(),
-        scoreWeights: z
-          .object({
-            frequency: z.number().int().min(0).max(100),
-            recent: z.number().int().min(0).max(100),
-            overdue: z.number().int().min(0).max(100),
-          })
-          .optional(),
       })
       .parse(await c.req.json());
-    return c.json(
-      generateCombinations(
-        input,
-        generationAlgorithm(input.algorithm).requiresHistory
-          ? store.draws()
-          : [],
-        () => randomInt(0, 0x100000000) / 0x100000000,
-      ),
-    );
+    return c.json(generateCombinations(input, randomInt));
   });
   app.get("/api/settings", async (c) => {
     const backups: { name: string; createdAt: string; size: number }[] = [];

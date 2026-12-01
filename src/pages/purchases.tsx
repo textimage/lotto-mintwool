@@ -6,7 +6,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
-import { ChevronDown, Download, Heart, Plus, Target } from "lucide-react";
+import { ChevronDown, Download, Heart, Plus } from "lucide-react";
 import {
   publishedCandidate,
   numberCombinationKey,
@@ -333,47 +333,37 @@ export function Purchases() {
             </button>
           </>
         }
+        onHistory={(numbers, description) =>
+          setHistory({ numbers, description })
+        }
         renderGameActions={(game, i) => {
           const key = numberCombinationKey(game.numbers),
             label = "제" + ticket.drawNo + "회 " + gameLabel(i) + "게임";
           return (
-            <>
-              <button
-                className="button subtle"
-                aria-label={label + " 과거 대조"}
-                onClick={(e) => {
-                  e.currentTarget.focus();
-                  setHistory({ numbers: game.numbers, description: label });
-                }}
-              >
-                <Target size={15} />
-                과거 대조
-              </button>
-              <button
-                className="button subtle"
-                disabled={saved.has(key) || saveAction.busy}
-                aria-label={label + " 보관"}
-                onClick={() =>
-                  void saveAction.run(async () => {
-                    const result = await api<EnsureFavoriteResponse>(
-                      "/favorites/ensure",
-                      "POST",
-                      { numbers: game.numbers },
-                    );
-                    setJustSaved((prev) => new Set(prev).add(key));
-                    refresh();
-                    toast(
-                      result.created
-                        ? "보관 번호에 저장했습니다."
-                        : "이미 보관한 번호입니다.",
-                    );
-                  })
-                }
-              >
-                <Heart size={15} />
-                {saved.has(key) ? "보관됨" : "번호 보관"}
-              </button>
-            </>
+            <button
+              className="button subtle"
+              disabled={saved.has(key) || saveAction.busy}
+              aria-label={label + " 보관"}
+              onClick={() =>
+                void saveAction.run(async () => {
+                  const result = await api<EnsureFavoriteResponse>(
+                    "/favorites/ensure",
+                    "POST",
+                    { numbers: game.numbers },
+                  );
+                  setJustSaved((prev) => new Set(prev).add(key));
+                  refresh();
+                  toast(
+                    result.created
+                      ? "보관 번호에 저장했습니다."
+                      : "이미 보관한 번호입니다.",
+                  );
+                })
+              }
+            >
+              <Heart size={15} />
+              {saved.has(key) ? "보관됨" : "번호 보관"}
+            </button>
           );
         }}
       />

@@ -244,8 +244,8 @@ test("history replies use the web API's summary, best three rounds and never cre
     for (const no of [1, 2, 3, 4]) h.store.upsertDraw(draw(no));
     await h.bot.handleUpdate(message(1, "1,2,3,4,8,9"));
     const response = h.messages()[0];
-    assert.match(response, /대조한 총회차: 4회/);
-    assert.ok(!response.includes("과거 대조 결과이며"));
+    assert.match(response, /조회한 회차: 4회/);
+    assert.equal(response.split("\n")[0], "당첨이력");
     assert.match(response, /최고 당첨 순위: 4등/);
     assert.match(response, /4등 4회/);
     assert.match(response, /4회 \(/);
@@ -278,13 +278,13 @@ test("empty data, no hits and malformed numbers have explicit history replies", 
   try {
     await h.bot.handleUpdate(message(1));
     assert.match(h.messages()[0], /수집된 당첨 기록이 없습니다/);
-    assert.match(h.messages()[0], /대조한 총회차: 0회/);
-    assert.ok(!h.messages()[0].includes("과거 대조 결과이며"));
+    assert.match(h.messages()[0], /조회한 회차: 0회/);
+    assert.equal(h.messages()[0].split("\n")[0], "당첨이력");
     h.store.upsertDraw(draw());
     await h.bot.handleUpdate(message(2, "30 31 32 33 34 35"));
     assert.match(h.messages()[1], /당첨 기록이 없습니다/);
-    assert.match(h.messages()[1], /대조한 총회차: 1회/);
-    assert.ok(!h.messages()[1].includes("과거 대조 결과이며"));
+    assert.match(h.messages()[1], /조회한 회차: 1회/);
+    assert.equal(h.messages()[1].split("\n")[0], "당첨이력");
     for (const [i, text] of [
       "1 1 2 3 4 5",
       "0 1 2 3 4 5",

@@ -33,6 +33,7 @@ import {
 } from "../lib";
 import {
   PageTitle,
+  HistoryButton,
   Numbers,
   Empty,
   Loading,
@@ -375,17 +376,10 @@ export function Favorites() {
                   <p className="favorite-memo">{favorite.memo}</p>
                 )}
                 <div className="favorite-actions">
-                  <button
-                    className="button subtle"
-                    aria-label={favoriteLabel(favorite) + " 당첨이력"}
-                    onClick={(event) => {
-                      event.currentTarget.focus({ preventScroll: true });
-                      setHistory(favorite);
-                    }}
-                  >
-                    <Target size={16} />
-                    당첨이력
-                  </button>
+                  <HistoryButton
+                    label={favoriteLabel(favorite)}
+                    onOpen={() => setHistory(favorite)}
+                  />
                   <button
                     className="button primary-soft"
                     disabled={action.busy}

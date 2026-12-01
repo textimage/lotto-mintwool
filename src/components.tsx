@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Dices,
   Grid3X3,
+  Target,
 } from "lucide-react";
 import { dateLabel, money } from "./lib";
 import {
@@ -279,16 +280,41 @@ export function Badge({ result }: { result: GameResult }) {
     <span className={"badge status-" + result.status}>{result.label}</span>
   );
 }
+export function HistoryButton({
+  label,
+  onOpen,
+}: {
+  label: string;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="button subtle history-button"
+      aria-label={label + " 당첨이력"}
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        onOpen();
+      }}
+    >
+      <Target size={15} aria-hidden="true" />
+      당첨이력
+    </button>
+  );
+}
 export function TicketCard({
   ticket,
   actions,
   showRound = true,
   renderGameActions,
+  onHistory,
 }: {
   ticket: TicketView;
   actions?: ReactNode;
   showRound?: boolean;
   renderGameActions?: (game: PurchaseGame, index: number) => ReactNode;
+  onHistory: (numbers: number[], label: string) => void;
 }) {
   const [manage, setManage] = useState(false);
   const visible = ticket.matchingIndexes ?? ticket.games.map((_, i) => i);
@@ -358,6 +384,15 @@ export function TicketCard({
           const game = ticket.games[i],
             result = ticket.results[i],
             known = result.status !== "pending" && result.status !== "missing";
+          const label = [
+            `제${ticket.drawNo}회`,
+            ticket.roundTicketIndex !== undefined
+              ? `복권 ${ticket.roundTicketIndex}`
+              : "",
+            gameLabel(i) + "게임",
+          ]
+            .filter(Boolean)
+            .join(" ");
           return (
             <div className="ticket-game-entry" key={game.id ?? i}>
               <div className="ticket-game scan-row">
@@ -388,6 +423,10 @@ export function TicketCard({
                       : ""}
                   </small>
                 )}
+                <HistoryButton
+                  label={label}
+                  onOpen={() => onHistory(game.numbers, label)}
+                />
               </div>
             </div>
           );

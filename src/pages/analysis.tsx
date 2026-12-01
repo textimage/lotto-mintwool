@@ -32,8 +32,8 @@ export function HistoryPage() {
   return (
     <>
       <PageTitle
-        title="과거 번호 대조"
-        description="나의 조합을 과거 추첨 결과와 비교해 보세요."
+        title="당첨이력"
+        description="이 번호가 어느 회차에서 몇 등 조건에 맞았는지 확인하세요."
       />
       <HistoryLookup
         key={initial?.join("-") ?? "direct"}

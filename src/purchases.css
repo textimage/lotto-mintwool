@@ -166,7 +166,7 @@
 .ticket-games {
   grid-template-columns:
     1.2rem max-content minmax(5em, max-content) minmax(12ch, max-content)
-    minmax(0, 1fr);
+    minmax(0, 1fr) max-content;
   column-gap: 10px;
 }
 .ticket-game-entry {
@@ -212,6 +212,10 @@
   white-space: nowrap;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.scan-row > .history-button {
+  grid-column: 6;
+  justify-self: end;
 }
 .scan-row .match-note {
   grid-column: 5;
@@ -404,9 +408,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.generated-row {
-  flex-wrap: wrap;
-}
 @media (max-width: 760px) {
   .app-main {
     padding-bottom: calc(65px + env(safe-area-inset-bottom));
@@ -571,9 +572,9 @@
   }
 }
 
-@container ticket (max-width: 580px) {
+@container ticket (max-width: 650px) {
   .ticket-games {
-    grid-template-columns: 1rem max-content minmax(0, 1fr);
+    grid-template-columns: 1rem minmax(0, 1fr) max-content;
     column-gap: 7px;
   }
   .ticket-game-entry {
@@ -588,7 +589,7 @@
   }
   .scan-row .numbers {
     grid-row: 1;
-    grid-column: 2 / 4;
+    grid-column: 2;
     gap: 4px;
   }
   .scan-row .game-outcome {
@@ -600,7 +601,23 @@
   }
   .scan-row .match-note {
     grid-row: 3;
-    grid-column: 2 / 4;
+    grid-column: 2 / -1;
+  }
+  .scan-row > .history-button {
+    grid-row: 1;
+    grid-column: 3;
+    padding-inline: 7px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+@container ticket (max-width: 318px) {
+  .scan-row > .history-button svg {
+    display: none;
+  }
+  .scan-row .ball.small {
+    width: clamp(23px, 9cqi, 29px);
+    height: clamp(23px, 9cqi, 29px);
   }
 }
 @container ticket (max-width: 285px) {

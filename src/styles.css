@@ -1720,33 +1720,51 @@ label .field-hint {
 }
 .generated-results {
   padding: 12px 16px;
+  container: generated / inline-size;
 }
 .generated-results > .section-top {
   margin-bottom: 12px;
 }
 .generated-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  gap: 17px;
-  padding: 11px 0;
-  border-bottom: 1px solid #edf1f4;
+  gap: 10px;
+}
+.generated-pick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.generated-pick input {
+  margin: 0;
 }
 .generated-index {
   color: var(--muted);
-  font-size: 10px;
-}
-.generated-row .ball {
-  width: 37px;
-  height: 37px;
-  font-size: 14px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 .generated-row .numbers {
+  gap: clamp(3px, 1cqi, 7px);
+  flex-wrap: nowrap;
+}
+.generated-row .ball {
+  width: clamp(23px, 8.4cqi, 37px);
+  height: clamp(23px, 8.4cqi, 37px);
+  font-size: clamp(11px, 3.3cqi, 14px);
+}
+.generated-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
   gap: 8px;
 }
-.generated-row > div:last-child {
-  margin-left: auto;
-  display: flex;
-  gap: 3px;
+.generated-options > button {
+  min-height: 36px;
+  white-space: nowrap;
+  flex: none;
 }
 .generator-form .form-stack.generator-fields {
   display: flex;
@@ -1771,99 +1789,65 @@ label .field-hint {
   font-size: 12px;
   line-height: 1.8;
 }
-.generation-settings-body,
-.generation-balance-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 .generation-settings-body {
-  padding-top: 14px;
-}
-.generation-settings h3 {
-  font-size: 12px;
-  margin-bottom: 5px;
-}
-.generation-settings .field-hint {
-  margin-top: 5px;
-}
-.generation-toggle {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.generation-toggle input {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  accent-color: var(--accent);
-}
-.generation-toggle small {
-  display: block;
-  color: var(--muted);
-  font-weight: 400;
-}
-.generation-weight-inputs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
+  gap: 12px;
+  padding-top: 12px;
 }
-.generation-weight-inputs label {
-  font-size: 11px;
+.history-button {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
-.generation-range-inputs {
-  display: grid;
-  gap: 6px;
-}
-.generation-range-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 8px;
-  align-items: center;
-  font-size: 12px;
-}
-.generation-range-heading {
-  color: var(--muted);
-  font-size: 11px;
-}
-.generation-range-row input,
-.generation-weight-inputs input {
-  padding: 8px;
+.history-button svg {
+  flex-shrink: 0;
 }
 .generation-context {
-  padding: 12px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  margin-bottom: 8px;
   font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.generation-context > strong {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--accent);
-}
-.generation-context p {
   color: var(--muted);
-  margin: 3px 0;
-  line-height: 1.8;
-}
-.generation-context .generation-notice {
-  color: #956324;
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
 }
 .generated-game {
+  padding: 8px 0;
   border-bottom: 1px solid var(--border);
-  padding-bottom: 10px;
-}
-.generated-game .generated-row {
-  border-bottom: 0;
 }
 .generated-details {
   color: var(--muted);
+}
+.generated-details > summary {
+  padding-block: 7px;
+}
+@media (max-width: 760px) {
+  .generated-pick {
+    min-width: 24px;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .generated-options > button {
+    min-height: 44px;
+  }
+  .generated-details > summary {
+    padding-block: 11px;
+  }
+}
+@container generated (max-width: 375px) {
+  .generated-row {
+    gap: 5px;
+  }
+  .generated-pick {
+    flex-direction: column;
+    gap: 0;
+  }
+  .generated-row > .history-button {
+    padding-inline: 7px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+@container generated (max-width: 300px) {
+  .generated-row > .history-button svg {
+    display: none;
+  }
 }
 .generation-distribution {
   display: flex;
@@ -1880,31 +1864,6 @@ label .field-hint {
 .generation-distribution strong {
   margin-left: 4px;
   color: var(--text);
-}
-.generation-scores {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
-  gap: 12px;
-  padding: 8px 0 12px;
-  list-style: none;
-}
-.generation-scores li {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  font-size: 10px;
-  line-height: 1.8;
-}
-.generation-scores li > div {
-  min-width: 0;
-}
-.generation-scores strong,
-.generation-scores span:not(.ball) {
-  display: block;
-}
-.generation-scores strong {
-  color: var(--text);
-  font-weight: 500;
 }
 .data-health {
   display: flex;
@@ -2294,17 +2253,6 @@ label .field-hint {
   .generator-layout {
     grid-template-columns: minmax(255px, 0.8fr) minmax(0, 1.2fr);
   }
-  .generated-row .ball {
-    width: 29px;
-    height: 29px;
-    font-size: 11px;
-  }
-  .generated-row .numbers {
-    gap: 6px;
-  }
-  .generated-row {
-    gap: 10px;
-  }
   .settings-bottom-grid {
     grid-template-columns: 1fr;
     gap: 0;
@@ -2361,11 +2309,6 @@ label .field-hint {
   }
   .generator-form .button {
     grid-column: 1 / -1;
-  }
-  .generated-row .ball {
-    width: 39px;
-    height: 39px;
-    font-size: 15px;
   }
   .sync-option {
     padding: 9px 12px;
@@ -2719,22 +2662,6 @@ label .field-hint {
   .generator-form .form-stack {
     display: flex;
   }
-  .generated-row {
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .generated-row .ball {
-    width: 32px;
-    height: 32px;
-    font-size: 12px;
-  }
-  .generated-row .numbers {
-    gap: 7px;
-  }
-  .generated-row > div:last-child {
-    width: 100%;
-    justify-content: flex-end;
-  }
   .data-health {
     gap: 8px;
   }
@@ -2818,7 +2745,7 @@ label .field-hint {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 .card,

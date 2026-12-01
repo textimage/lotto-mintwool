@@ -50,7 +50,7 @@ const navigation = [
   { path: "/purchases", name: "내 복권", icon: Ticket },
   { path: "/favorites", name: "보관 번호", icon: Heart },
   { path: "/draws", name: "공식 추첨 결과", icon: ListOrdered },
-  { path: "/history", name: "과거 번호 대조", icon: History },
+  { path: "/history", name: "당첨이력", icon: History },
   { path: "/statistics", name: "번호 통계", icon: BarChart3 },
   { path: "/generator", name: "번호 생성", icon: Dices },
   { path: "/settings", name: "설정", icon: Settings },
