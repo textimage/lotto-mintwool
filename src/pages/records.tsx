@@ -1,45 +1,25 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type FormEvent,
-} from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   Plus,
   Heart,
   Ticket,
-  QrCode,
   Pencil,
   Trash2,
   Copy,
-  Download,
   Coins,
   Target,
   ArrowRight,
-  Camera,
-  ImagePlus,
   LoaderCircle,
-  ChevronDown,
-  X,
 } from "lucide-react";
-import type { IScannerControls } from "@zxing/browser";
 import {
   parseNumbers,
-  parsePurchasePaste,
-  drawDateFor,
-  nextPurchaseRound,
-  roundForDate,
   favoriteLabel,
-  numberCombinationKey,
-  type GroupedPurchases,
   type Favorite,
   type Draw,
   type TicketView,
-  type PurchaseGame,
-  type EnsureFavoriteResponse,
+  type RoundSummary,
 } from "../../shared/domain";
 import {
   api,
@@ -48,8 +28,6 @@ import {
   useApi,
   useApp,
   useAction,
-  useMediaQuery,
-  download,
   syncPollingInterval,
   type Meta,
 } from "../lib";
@@ -61,15 +39,15 @@ import {
   ErrorBox,
   Dialog,
   NumberInput,
-  TicketCard,
-  Pagination,
 } from "../components";
-
 import { HistoryDialog } from "../history";
+import { roundOutcome } from "./purchases";
 
 interface DashboardData {
   month: string;
   latest: Draw | null;
+  currentPurchase: RoundSummary | null;
+  lastPurchase: RoundSummary | null;
   nextRound: number;
   nextDate: string;
   confirmedPrize: number;
@@ -96,14 +74,10 @@ export function Dashboard() {
   );
   return (
     <>
-      <PageTitle eyebrow="LOTTO 6/45" title="로또 6/45">
-        <Link to="/purchases" state={{ qr: true }} className="button subtle">
-          <QrCode size={17} />
-          QR 등록
-        </Link>
-        <Link to="/purchases" state={{ add: true }} className="button primary">
+      <PageTitle title="홈">
+        <Link to="/purchases?entry=1" className="button primary">
           <Plus size={18} />
-          수동 등록
+          복권 등록
         </Link>
       </PageTitle>
       {error && <ErrorBox error={error} />}
@@ -112,11 +86,76 @@ export function Dashboard() {
       ) : (
         data && (
           <>
+            <section className="home-personal" aria-label="내 복권 현황">
+              <div className="card home-current">
+                <span className="home-label">이번 구매 회차</span>
+                <h2>제{data.nextRound}회</h2>
+                <p>
+                  {dateLabel(data.nextDate)} 추첨
+                  {!data.currentPurchase ? " · 0장" : ""}
+                </p>
+                {data.currentPurchase ? (
+                  <Link
+                    className="text-link"
+                    to={"/purchases?drawNo=" + data.nextRound}
+                  >
+                    복권 {data.currentPurchase.ticketCount}장 · 구매{" "}
+                    {data.currentPurchase.purchasedGames}게임{" "}
+                    <ArrowRight size={15} />
+                  </Link>
+                ) : (
+                  <Link className="text-link" to="/purchases?entry=1">
+                    {data.lastPurchase ? "이번 회차 복권 등록" : "첫 복권 등록"}{" "}
+                    <ArrowRight size={15} />
+                  </Link>
+                )}
+              </div>
+              <div className="card home-last">
+                <span className="home-label">
+                  최근 내 결과
+                  {data.lastPurchase &&
+                    " · 제" + data.lastPurchase.drawNo + "회"}
+                </span>
+                {data.lastPurchase ? (
+                  <>
+                    <h2>{roundOutcome(data.lastPurchase)}</h2>
+                    <p>
+                      {data.lastPurchase.unsettledGames <
+                      data.lastPurchase.purchasedGames
+                        ? "확정 " +
+                          money(data.lastPurchase.confirmedPrize) +
+                          " · "
+                        : ""}
+                      구매 {data.lastPurchase.purchasedGames}게임
+                      {data.lastPurchase.unsettledGames > 0
+                        ? " · 미확정 " +
+                          data.lastPurchase.unsettledGames +
+                          "게임"
+                        : ""}
+                    </p>
+                    <Link
+                      className="text-link"
+                      to={"/purchases?drawNo=" + data.lastPurchase.drawNo}
+                    >
+                      내 결과 보기 <ArrowRight size={15} />
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <h2>아직 추첨 결과가 없어요</h2>
+                    <p>등록한 복권은 추첨 후 여기서 확인할 수 있어요.</p>
+                    <Link className="text-link" to="/purchases">
+                      내 복권 보기 <ArrowRight size={15} />
+                    </Link>
+                  </>
+                )}
+              </div>
+            </section>
             <section className="card latest-card">
               <div className="section-top">
                 <div className="inline">
                   <span className="live-dot" />
-                  최근 추첨 결과
+                  최근 공식 추첨 결과
                 </div>
                 {data.latest && (
                   <Link className="text-link" to="/draws">
@@ -196,22 +235,26 @@ export function Dashboard() {
             </div>
             <div className="summary-grid">
               <Summary
-                label="구매번호수"
-                value={`${data.totalGames.toLocaleString()}개`}
-                sub="번호 6개 조합을 1개로 계산"
+                label="구매 게임"
+                value={`${data.totalGames.toLocaleString()}게임`}
+                sub="같은 조합의 구매 수량 포함"
                 icon={<Ticket size={20} />}
               />
               <Summary
                 label="확정 당첨금"
-                value={money(data.confirmedPrize)}
+                value={
+                  data.totalGames > 0 && data.unsettledGames === data.totalGames
+                    ? "미확정"
+                    : money(data.confirmedPrize)
+                }
                 sub={`당첨 ${data.wonGames}개 · 미확정 ${data.unsettledGames}개`}
                 icon={<Coins size={20} />}
                 accent
               />
               <Summary
-                label="당첨번호수"
-                value={`${data.wonGames.toLocaleString()}개`}
-                sub="당첨이 확정된 구매번호수"
+                label="당첨 게임"
+                value={`${data.wonGames.toLocaleString()}게임`}
+                sub="금액이 확정된 당첨 게임"
                 icon={<Heart size={20} />}
               />
               <Summary
@@ -258,6 +301,23 @@ function Summary({
 }
 
 export function Favorites() {
+  const navigate = useNavigate();
+  const [selected, setSelected] = useState<string[]>([]);
+  function register(items: Favorite[]) {
+    if (items.length > 100) {
+      toast("복권 한 장에 최대 100줄을 선택할 수 있습니다.", true);
+      return;
+    }
+    navigate("/purchases?entry=1", {
+      state: {
+        seed: {
+          games: items.map((f) => f.numbers),
+          fromFavorites: true,
+          favoriteId: items.length === 1 ? items[0].id : undefined,
+        },
+      },
+    });
+  }
   const { data, loading, error } = useApi<{ favorites: Favorite[] }>(
     "/favorites",
   );
@@ -269,9 +329,21 @@ export function Favorites() {
     <>
       <PageTitle
         eyebrow="MY NUMBERS"
-        title="나의 번호"
+        title="보관 번호"
         description="마음에 드는 조합을 보관하고, 필요할 때 구매 기록에 담으세요."
       >
+        {!!data?.favorites.length && (
+          <button
+            className="button subtle"
+            disabled={!data.favorites.some((f) => selected.includes(f.id))}
+            onClick={() =>
+              register(data.favorites.filter((f) => selected.includes(f.id)))
+            }
+          >
+            선택한 조합 등록
+            {selected.length ? " (" + selected.length + ")" : ""}
+          </button>
+        )}
         <button className="button primary" onClick={() => setEdit("new")}>
           <Plus size={18} />
           번호 추가
@@ -286,7 +358,21 @@ export function Favorites() {
           <div className="favorite-list">
             {data.favorites.map((favorite) => (
               <article className="card favorite-card" key={favorite.id}>
-                <Numbers numbers={favorite.numbers} small />
+                <div className="favorite-pick">
+                  <input
+                    type="checkbox"
+                    aria-label={favoriteLabel(favorite) + " 선택"}
+                    checked={selected.includes(favorite.id)}
+                    onChange={(e) =>
+                      setSelected((prev) =>
+                        e.target.checked
+                          ? [...prev, favorite.id]
+                          : prev.filter((id) => id !== favorite.id),
+                      )
+                    }
+                  />
+                  <Numbers numbers={favorite.numbers} small />
+                </div>
                 {favorite.name && (
                   <div className="favorite-heading">
                     <h2 title={favorite.name}>{favorite.name}</h2>
@@ -310,22 +396,11 @@ export function Favorites() {
                   <button
                     className="button primary-soft"
                     disabled={action.busy}
-                    aria-label={favoriteLabel(favorite) + " 구매에 담기"}
-                    onClick={(event) => {
-                      if (event.detail > 1) return;
-                      void action.run(async () => {
-                        const ticket = await api<TicketView>(
-                          "/favorites/" + favorite.id + "/purchase",
-                          "POST",
-                          {},
-                        );
-                        refresh();
-                        toast(`제 ${ticket.drawNo}회에 1장을 담았습니다.`);
-                      });
-                    }}
+                    aria-label={favoriteLabel(favorite) + " 복권 등록"}
+                    onClick={() => register([favorite])}
                   >
                     <Copy size={16} />
-                    구매에 담기
+                    복권 등록
                   </button>
                   <button
                     className="icon-button"
@@ -346,6 +421,9 @@ export function Favorites() {
                       )
                         void action.run(async () => {
                           await api("/favorites/" + favorite.id, "DELETE");
+                          setSelected((prev) =>
+                            prev.filter((id) => id !== favorite.id),
+                          );
                           refresh();
                           toast("조합을 삭제했습니다.");
                         });
@@ -455,823 +533,6 @@ export function FavoriteForm({
           </button>
         </div>
       </form>
-    </Dialog>
-  );
-}
-
-export function Purchases() {
-  const location = useLocation();
-  const isMobile = useMediaQuery("(max-width: 760px)");
-  const [page, setPage] = useState(1);
-  const [month, setMonth] = useState("");
-  const [round, setRound] = useState(() => {
-    const value = new URLSearchParams(location.search).get("drawNo") ?? "";
-    return /^[1-9]\d{0,3}$/.test(value) || value === "10000" ? value : "";
-  });
-  const [status, setStatus] = useState("");
-  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
-  useEffect(() => {
-    if (isMobile) {
-      setMonth("");
-      setPage(1);
-    }
-  }, [isMobile]);
-  useEffect(() => setExpanded({}), [month, round, status]);
-  const query = new URLSearchParams({
-    page: String(page),
-    groupBy: "draw",
-    ...(!isMobile && month ? { month } : {}),
-    ...(round ? { drawNo: round } : {}),
-    ...(status ? { status } : {}),
-  });
-  const { data, error, loading } = useApi<GroupedPurchases>(
-    "/purchases?" + query.toString(),
-  );
-  const [form, setForm] = useState<{
-    ticket?: TicketView;
-    favorite?: Favorite;
-  } | null>(null);
-  const [qr, setQr] = useState(false);
-  const [history, setHistory] = useState<{
-    numbers: number[];
-    description: string;
-  } | null>(null);
-  const action = useAction();
-  const saveAction = useAction();
-  const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [saved, setSaved] = useState<Record<string, number>>({});
-  const favorites = useApi<{ favorites: Favorite[] }>("/favorites");
-  const { revision, refresh, toast } = useApp();
-  const revisionRef = useRef(revision);
-  revisionRef.current = revision;
-  const savedKeys = new Set(
-    favorites.data?.favorites.map((favorite) =>
-      numberCombinationKey(favorite.numbers),
-    ),
-  );
-  // Keep successful writes visible until a subsequent favorites read completes.
-  for (const [key, savedRevision] of Object.entries(saved)) {
-    if (
-      favorites.dataRevision === null ||
-      favorites.dataRevision < savedRevision
-    )
-      savedKeys.add(key);
-  }
-  function saveNumbers(numbers: number[]) {
-    const key = numberCombinationKey(numbers);
-    void saveAction.run(async () => {
-      setSavingKey(key);
-      try {
-        const result = await api<EnsureFavoriteResponse>(
-          "/favorites/ensure",
-          "POST",
-          { numbers: [...numbers] },
-        );
-        setSaved((current) => ({
-          ...current,
-          [numberCombinationKey(result.favorite.numbers)]:
-            revisionRef.current + 1,
-        }));
-        refresh();
-        toast(
-          result.created
-            ? "나의 번호에 저장했습니다."
-            : "이미 나의 번호에 저장된 조합입니다.",
-        );
-      } finally {
-        setSavingKey(null);
-      }
-    });
-  }
-  const navigate = useNavigate();
-  useEffect(() => {
-    const state = location.state as {
-      favorite?: Favorite;
-      add?: boolean;
-      qr?: boolean;
-    } | null;
-    if (state?.favorite || state?.add || state?.qr) {
-      if (state.qr) setQr(true);
-      else setForm({ favorite: state.favorite });
-      navigate("/purchases", { replace: true, state: null });
-    }
-  }, [location.state, navigate]);
-  return (
-    <>
-      <PageTitle
-        eyebrow="PURCHASE LOG"
-        title="구입한 번호"
-        description="회차별 구매번호수와 당첨 결과를 확인하세요."
-      >
-        <button
-          className="button subtle"
-          disabled={action.busy}
-          onClick={() => void action.run(() => download("/purchases.csv"))}
-        >
-          <Download size={17} />
-          CSV
-        </button>
-        <button className="button subtle" onClick={() => setQr(true)}>
-          <QrCode size={18} />
-          QR 등록
-        </button>
-        <button className="button primary" onClick={() => setForm({})}>
-          <Plus size={18} />
-          수동 등록
-        </button>
-      </PageTitle>
-      <div className="card filter-bar purchase-filters">
-        {!isMobile && (
-          <label>
-            추첨 월
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => {
-                setMonth(e.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
-        )}
-        <label>
-          회차
-          <input
-            type="number"
-            min="1"
-            max="10000"
-            value={round}
-            onChange={(e) => {
-              setRound(e.target.value);
-              setPage(1);
-            }}
-            placeholder="전체 회차"
-          />
-        </label>
-        <label>
-          결과
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">전체 결과</option>
-            <option value="won">당첨</option>
-            <option value="lost">낙첨</option>
-            <option value="pending">추첨 대기</option>
-            <option value="missing">결과 미수집</option>
-            <option value="tallying">집계 중</option>
-            <option value="unpriced">배당 산정 불가</option>
-          </select>
-        </label>
-        <div className="purchase-filter-footer">
-          <button
-            className="button subtle filter-reset"
-            onClick={() => {
-              setMonth("");
-              setRound("");
-              setStatus("");
-              setPage(1);
-            }}
-          >
-            초기화
-          </button>
-          {data && (
-            <span className="filter-count">
-              총 <strong>{data.total.toLocaleString()}</strong>회차 · 구매번호수{" "}
-              <strong>{data.totalGames.toLocaleString()}</strong>개
-            </span>
-          )}
-        </div>
-      </div>
-      {error && <ErrorBox error={error} />}
-      {favorites.error && (
-        <div className="purchase-favorites-error">
-          <ErrorBox
-            error={`저장 여부를 확인하지 못했습니다. ${favorites.error}`}
-          />
-          <button className="button subtle" onClick={refresh}>
-            다시 확인
-          </button>
-        </div>
-      )}
-      {saveAction.error && <ErrorBox error={saveAction.error} />}
-      {!data && loading ? (
-        <Loading />
-      ) : (
-        data &&
-        (data.groups.length ? (
-          <div className="ticket-list">
-            {data.groups.map((group) => {
-              const open =
-                expanded[group.drawNo] ??
-                data.latestRounds.includes(group.drawNo);
-              const id = `purchase-round-${group.drawNo}`;
-              return (
-                <section
-                  className="card purchase-round-group"
-                  key={group.drawNo}
-                  aria-label={`제 ${group.drawNo}회 구매 기록`}
-                >
-                  <button
-                    className="purchase-round-heading"
-                    aria-expanded={open}
-                    aria-controls={id}
-                    onClick={() =>
-                      setExpanded((current) => ({
-                        ...current,
-                        [group.drawNo]: !open,
-                      }))
-                    }
-                  >
-                    <span className="purchase-round-label">
-                      제 {group.drawNo}회
-                    </span>
-                    <span className="muted">{dateLabel(group.drawDate)}</span>
-                    <span className="purchase-round-count">
-                      구매번호수{" "}
-                      <strong>{group.totalGames.toLocaleString()}개</strong>
-                    </span>
-                    <ChevronDown
-                      size={18}
-                      className={open ? "" : "collapsed"}
-                    />
-                  </button>
-                  <div
-                    id={id}
-                    className="purchase-round-tickets"
-                    hidden={!open}
-                  >
-                    {open &&
-                      group.tickets.map((ticket) => (
-                        <TicketCard
-                          key={ticket.id}
-                          ticket={ticket}
-                          showRound={false}
-                          renderGameActions={(game, index) => {
-                            const key = numberCombinationKey(game.numbers);
-                            const label =
-                              index < 26
-                                ? String.fromCharCode(65 + index)
-                                : String(index + 1);
-                            const description = `제${ticket.drawNo}회 · ${label} 조합`;
-                            const isSaved = savedKeys.has(key);
-                            const saving = savingKey === key;
-                            return (
-                              <>
-                                <button
-                                  className="button subtle"
-                                  aria-label={`${description} 과거 당첨 조회`}
-                                  onClick={(event) => {
-                                    event.currentTarget.focus({
-                                      preventScroll: true,
-                                    });
-                                    setHistory({
-                                      numbers: [...game.numbers],
-                                      description,
-                                    });
-                                  }}
-                                >
-                                  <Target size={16} />
-                                  과거 당첨 조회
-                                </button>
-                                <button
-                                  className={
-                                    "button " +
-                                    (isSaved ? "primary-soft" : "subtle")
-                                  }
-                                  disabled={saveAction.busy || isSaved}
-                                  aria-label={`${description} ${isSaved ? "나의 번호에 저장됨" : "나의 번호에 저장"}`}
-                                  onClick={() => saveNumbers(game.numbers)}
-                                >
-                                  {saving ? (
-                                    <LoaderCircle className="spin" size={16} />
-                                  ) : (
-                                    <Heart
-                                      size={16}
-                                      fill={isSaved ? "currentColor" : "none"}
-                                    />
-                                  )}
-                                  {saving
-                                    ? "저장 중"
-                                    : isSaved
-                                      ? "저장됨"
-                                      : "나의 번호에 저장"}
-                                </button>
-                              </>
-                            );
-                          }}
-                          actions={
-                            <div className="inline">
-                              <button
-                                className="icon-button"
-                                aria-label={ticket.drawNo + "회 구매 수정"}
-                                onClick={() => setForm({ ticket })}
-                              >
-                                <Pencil size={16} />
-                              </button>
-                              <button
-                                className="icon-button danger"
-                                aria-label={ticket.drawNo + "회 구매 삭제"}
-                                disabled={action.busy}
-                                onClick={() => {
-                                  if (confirm("이 구매 기록을 삭제할까요?"))
-                                    void action.run(async () => {
-                                      await api(
-                                        "/purchases/" + ticket.id,
-                                        "DELETE",
-                                      );
-                                      if (
-                                        page > 1 &&
-                                        data.groups.length === 1 &&
-                                        group.tickets.length === 1
-                                      )
-                                        setPage(page - 1);
-                                      refresh();
-                                      toast("구매 기록을 삭제했습니다.");
-                                    });
-                                }}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          }
-                        />
-                      ))}
-                  </div>
-                </section>
-              );
-            })}
-            <Pagination {...data} unit="회차" onChange={setPage} />
-          </div>
-        ) : (
-          <section className="card">
-            <Empty
-              title="표시할 구매 기록이 없어요"
-              text="수동 등록 또는 복권 QR 등록을 이용해 주세요."
-            >
-              <button className="button primary" onClick={() => setForm({})}>
-                <Plus size={17} />
-                수동 등록
-              </button>
-            </Empty>
-          </section>
-        ))
-      )}
-      {form && <PurchaseForm {...form} close={() => setForm(null)} />}
-      {qr && <QrForm close={() => setQr(false)} />}
-      {history && (
-        <HistoryDialog
-          numbers={history.numbers}
-          description={history.description}
-          close={() => setHistory(null)}
-        />
-      )}
-    </>
-  );
-}
-
-function PurchaseForm({
-  ticket,
-  favorite,
-  close,
-}: {
-  ticket?: TicketView;
-  favorite?: Favorite;
-  close: () => void;
-}) {
-  const initialRound = ticket?.drawNo ?? nextPurchaseRound();
-  const [round, setRound] = useState(String(initialRound));
-  const [date, setDate] = useState(
-    ticket?.drawDate ?? drawDateFor(initialRound),
-  );
-  const [dateError, setDateError] = useState("");
-  const [pasteError, setPasteError] = useState("");
-  const [lines, setLines] = useState(
-    ticket?.games.map((g) => g.numbers.join(", ")).join("\n") ??
-      favorite?.numbers.join(", ") ??
-      "",
-  );
-  const [quantities, setQuantities] = useState<number[]>(
-    ticket?.games.map((g) => g.quantity) ?? [1],
-  );
-  const [memo, setMemo] = useState(
-    ticket?.memo ?? (favorite ? favorite.name : ""),
-  );
-  const { refresh, toast } = useApp();
-  const action = useAction();
-  const rows = lines.split("\n").filter((line) => line.trim());
-  const totalGames = rows.reduce((sum, _, i) => sum + (quantities[i] ?? 1), 0);
-  function roundChange(value: string) {
-    setPasteError("");
-    setRound(value);
-    try {
-      setDate(drawDateFor(Number(value)));
-      setDateError("");
-    } catch {
-      setDateError("올바른 회차를 입력해 주세요.");
-    }
-  }
-  function dateChange(value: string) {
-    setPasteError("");
-    setDate(value);
-    try {
-      setRound(String(roundForDate(value)));
-      setDateError("");
-    } catch (error) {
-      setDateError((error as Error).message);
-    }
-  }
-  function pastePurchase(event: ClipboardEvent<HTMLTextAreaElement>) {
-    if (ticket?.source === "qr") return;
-    try {
-      const purchase = parsePurchasePaste(
-        event.clipboardData.getData("text/plain"),
-      );
-      setPasteError("");
-      if (!purchase) return;
-      event.preventDefault();
-      setLines(purchase.games.map((numbers) => numbers.join(" ")).join("\n"));
-      setQuantities(purchase.games.map(() => 1));
-      if (purchase.drawNo !== undefined && purchase.drawDate !== undefined) {
-        setRound(String(purchase.drawNo));
-        setDate(purchase.drawDate);
-        setDateError("");
-      }
-    } catch (error) {
-      event.preventDefault();
-      setPasteError((error as Error).message);
-    }
-  }
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    void action.run(async () => {
-      if (dateError) throw new Error(dateError);
-      if (pasteError) throw new Error(pasteError);
-      const games = rows.map((line, i) => ({
-        numbers: parseNumbers(line),
-        quantity: quantities[i] ?? 1,
-      }));
-      if (!games.length) throw new Error("한 게임 이상 입력해 주세요.");
-      const body =
-        ticket?.source === "qr"
-          ? { memo }
-          : {
-              drawNo: Number(round),
-              drawDate: date,
-              memo,
-              games,
-              source: favorite ? "favorite" : (ticket?.source ?? "manual"),
-              favoriteId: favorite?.id ?? ticket?.favoriteId ?? null,
-            };
-      await api(
-        "/purchases" + (ticket ? "/" + ticket.id : ""),
-        ticket ? "PUT" : "POST",
-        body,
-      );
-      refresh();
-      toast("구매 기록을 저장했습니다.");
-      close();
-    });
-  }
-  return (
-    <Dialog
-      title={ticket ? "구매 기록 수정" : "수동 등록"}
-      description="회차와 추첨일은 함께 연결됩니다. 미래 회차도 기록할 수 있어요."
-      close={close}
-    >
-      <form className="form-stack" onSubmit={submit}>
-        <div className="form-row">
-          <label>
-            회차
-            <input
-              type="number"
-              min={1}
-              max={10000}
-              required
-              value={round}
-              onChange={(e) => roundChange(e.target.value)}
-              disabled={ticket?.source === "qr"}
-            />
-          </label>
-          <label>
-            추첨일
-            <input
-              type="date"
-              required
-              value={date}
-              onChange={(e) => dateChange(e.target.value)}
-              disabled={ticket?.source === "qr"}
-            />
-          </label>
-        </div>
-        {dateError && <ErrorBox error={dateError} />}
-        <label>
-          구매 번호{" "}
-          <span className="field-hint">한 줄에 6개 · 여러 조합 입력 가능</span>
-          <textarea
-            className="numbers-textarea"
-            required
-            rows={Math.min(6, Math.max(3, rows.length))}
-            value={lines}
-            onChange={(e) => {
-              setLines(e.target.value);
-              setPasteError("");
-            }}
-            onPaste={pastePurchase}
-            placeholder={"4, 5, 25, 28, 32, 42\n6 12 18 24 30 36"}
-            disabled={ticket?.source === "qr"}
-          />
-        </label>
-        {ticket?.source !== "qr" && (
-          <p className="field-hint">
-            동행복권 전체 내용을 붙여넣으면 회차와 번호를 자동 입력합니다.
-          </p>
-        )}
-        {pasteError && <ErrorBox error={pasteError} />}
-        {rows.length > 0 && (
-          <div className="game-previews">
-            {rows.map((line, i) => {
-              let chosen: number[] = [];
-              try {
-                chosen = parseNumbers(line);
-              } catch {
-                /* Show inline validation while typing. */
-              }
-              return (
-                <div className="game-preview" key={i}>
-                  <span className="game-index">
-                    {String.fromCharCode(65 + i)}
-                  </span>
-                  {chosen.length ? (
-                    <Numbers numbers={chosen} small />
-                  ) : (
-                    <span className="muted">번호 6개를 확인해 주세요.</span>
-                  )}
-                  <label className="quantity-field">
-                    <span>수량</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={1000}
-                      aria-label={`${i + 1}번째 게임 수량`}
-                      value={quantities[i] ?? 1}
-                      disabled={ticket?.source === "qr"}
-                      onChange={(e) =>
-                        setQuantities((q) => {
-                          const copy = [...q];
-                          copy[i] = Number(e.target.value);
-                          return copy;
-                        })
-                      }
-                    />
-                  </label>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <p className="field-hint">
-          구매번호수 <strong>{totalGames.toLocaleString()}개</strong> · 번호 6개
-          조합을 1개로 계산
-        </p>
-        <label>
-          메모 <span className="field-hint">선택</span>
-          <input
-            maxLength={2000}
-            value={memo}
-            onChange={(e) => setMemo(e.target.value)}
-            placeholder="구매처나 기억할 내용을 남기세요."
-          />
-        </label>
-        {action.error && <ErrorBox error={action.error} />}
-        <div className="form-footer">
-          <button type="button" className="button subtle" onClick={close}>
-            취소
-          </button>
-          <button className="button primary" disabled={action.busy}>
-            {action.busy && <LoaderCircle className="spin" size={16} />}구매
-            기록 저장
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
-function QrForm({ close }: { close: () => void }) {
-  const [raw, setRaw] = useState("");
-  const [preview, setPreview] = useState<{
-    drawNo: number;
-    drawDate: string;
-    games: PurchaseGame[];
-  } | null>(null);
-  const [camera, setCamera] = useState(false);
-  const video = useRef<HTMLVideoElement>(null);
-  const controls = useRef<IScannerControls | null>(null);
-  const [cameraError, setCameraError] = useState("");
-  const [decoding, setDecoding] = useState(false);
-  const action = useAction();
-  const { refresh, toast } = useApp();
-  async function decode(value: string) {
-    const data = await api<{
-      drawNo: number;
-      drawDate: string;
-      games: PurchaseGame[];
-    }>("/qr/parse", "POST", { raw: value });
-    setRaw(value);
-    setPreview(data);
-  }
-  useEffect(() => {
-    if (!camera || !video.current) return;
-    let disposed = false;
-    setCameraError("");
-    const begin = async () => {
-      const { LottoQrReader } = await import("../qr-reader");
-      if (disposed || !video.current) return;
-      const scanner = await new LottoQrReader(1000).decodeFromVideoDevice(
-        undefined,
-        video.current,
-        (result, _error, scanner) => {
-          if (result && !disposed) {
-            scanner.stop();
-            setCamera(false);
-            void decode(result.getText()).catch((error) =>
-              setCameraError(error.message),
-            );
-          }
-        },
-      );
-      if (disposed) scanner.stop();
-      else controls.current = scanner;
-    };
-    void begin().catch((error) => {
-      if (!disposed) {
-        setCamera(false);
-        setCameraError(
-          error.name === "NotAllowedError"
-            ? "카메라 사용이 허용되지 않았습니다. 사진을 선택하거나 QR 주소를 붙여넣어 주세요."
-            : "카메라를 시작할 수 없습니다. HTTPS 접속과 카메라 장치를 확인해 주세요.",
-        );
-      }
-    });
-    return () => {
-      disposed = true;
-      controls.current?.stop();
-      controls.current = null;
-    };
-  }, [camera]);
-  async function fileSelected(file?: File) {
-    if (!file) return;
-    setCamera(false);
-    setCameraError("");
-    action.clearError();
-    setPreview(null);
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 15 * 1024 * 1024
-    ) {
-      setCameraError("15MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.");
-      return;
-    }
-    setDecoding(true);
-    const url = URL.createObjectURL(file);
-    let qrFound = false;
-    try {
-      const { LottoQrReader } = await import("../qr-reader");
-      const result = await new LottoQrReader().decodeFromImageUrl(url);
-      qrFound = true;
-      await decode(result.getText());
-    } catch (error) {
-      setCameraError(
-        qrFound && error instanceof Error
-          ? error.message
-          : "사진에서 로또 QR을 찾지 못했습니다. QR이 크게 보이는 사진을 선택해 주세요.",
-      );
-    } finally {
-      setDecoding(false);
-      URL.revokeObjectURL(url);
-    }
-  }
-  return (
-    <Dialog
-      title="복권 QR 등록"
-      description="QR 한 번으로 최대 5게임을 한꺼번에 등록하세요."
-      close={close}
-    >
-      <div className="form-stack">
-        <div className="qr-options">
-          <button
-            className="button primary-soft"
-            onClick={() => {
-              setPreview(null);
-              action.clearError();
-              setCamera(true);
-            }}
-          >
-            <Camera size={20} />
-            카메라로 읽기
-          </button>
-          <label className="button subtle file-button">
-            <ImagePlus size={20} />
-            {decoding ? "사진 읽는 중…" : "사진 선택"}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={decoding}
-              onChange={(e) => {
-                const selected = e.target.files?.[0];
-                e.target.value = "";
-                void fileSelected(selected);
-              }}
-            />
-          </label>
-        </div>
-        {camera && (
-          <div className="camera-box">
-            <video ref={video} playsInline muted />
-            <button
-              className="icon-button"
-              aria-label="카메라 닫기"
-              onClick={() => setCamera(false)}
-            >
-              <X size={20} />
-            </button>
-            <p>복권의 QR 코드를 화면 중앙에 맞춰주세요.</p>
-          </div>
-        )}
-        {cameraError && <ErrorBox error={cameraError} />}
-        {action.error && <ErrorBox error={action.error} />}
-        <label>
-          QR 주소 붙여넣기
-          <textarea
-            rows={3}
-            value={raw}
-            onChange={(e) => {
-              setRaw(e.target.value);
-              setPreview(null);
-            }}
-            placeholder="동행복권 QR URL 또는 QR 원본 내용"
-          />
-        </label>
-        <button
-          className="button subtle"
-          disabled={!raw.trim() || action.busy}
-          onClick={() => void action.run(() => decode(raw))}
-        >
-          <QrCode size={17} />
-          번호 확인
-        </button>
-        {preview && (
-          <div className="qr-preview">
-            <h3>
-              제 {preview.drawNo}회{" "}
-              <span className="muted">{dateLabel(preview.drawDate)}</span>
-            </h3>
-            {preview.games.map((game, i) => (
-              <div className="game-preview" key={i}>
-                <span className="game-index">
-                  {String.fromCharCode(65 + i)}
-                </span>
-                <Numbers numbers={game.numbers} small />
-              </div>
-            ))}
-            <div className="inline spread">
-              <span>구매번호수</span>
-              <strong>
-                {preview.games.reduce((sum, game) => sum + game.quantity, 0)}개
-              </strong>
-            </div>
-            <button
-              className="button primary full"
-              disabled={action.busy}
-              onClick={() =>
-                void action.run(async () => {
-                  await api("/purchases", "POST", {
-                    drawNo: preview.drawNo,
-                    drawDate: preview.drawDate,
-                    games: preview.games,
-                    source: "qr",
-                    qrRaw: raw,
-                  });
-                  refresh();
-                  toast(`구매번호 ${preview.games.length}개를 등록했습니다.`);
-                  close();
-                })
-              }
-            >
-              {action.busy && <LoaderCircle className="spin" size={16} />}이
-              번호를 구매 기록에 등록
-            </button>
-          </div>
-        )}
-        <p className="field-hint">
-          사진은 이 브라우저에서만 해독합니다. 같은 복권 QR은 한 번만
-          등록됩니다.
-        </p>
-      </div>
     </Dialog>
   );
 }

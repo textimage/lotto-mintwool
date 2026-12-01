@@ -1,4 +1,5 @@
 import test from "node:test";
+import { migrations } from "../server/migrations.js";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
@@ -176,23 +177,26 @@ test("migrate CLI creates the schema without bootstrapping an account or startin
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /migration_completed/);
     const sql = new Database(files.db);
-    assert.equal(
-      (
-        sql.prepare("SELECT COUNT(*) AS count FROM users").get() as {
-          count: number;
-        }
-      ).count,
-      0,
-    );
-    assert.equal(
-      (
-        sql.prepare("SELECT COUNT(*) AS count FROM migrations").get() as {
-          count: number;
-        }
-      ).count,
-      3,
-    );
-    sql.close();
+    try {
+      assert.equal(
+        (
+          sql.prepare("SELECT COUNT(*) AS count FROM users").get() as {
+            count: number;
+          }
+        ).count,
+        0,
+      );
+      assert.equal(
+        (
+          sql.prepare("SELECT COUNT(*) AS count FROM migrations").get() as {
+            count: number;
+          }
+        ).count,
+        migrations.length,
+      );
+    } finally {
+      sql.close();
+    }
   } finally {
     files.cleanup();
   }

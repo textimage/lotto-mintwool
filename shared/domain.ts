@@ -67,10 +67,21 @@ export interface TicketView extends PurchaseTicket {
   results: GameResult[];
   confirmedPrize: number;
   unsettledGames: number;
+  matchingIndexes?: number[];
+  roundTicketIndex?: number;
 }
-export interface PurchaseRoundGroup {
+export interface RoundSummary {
   drawNo: number;
   drawDate: string;
+  ticketCount: number;
+  purchasedGames: number;
+  wonGames: number;
+  unsettledGames: number;
+  confirmedPrize: number;
+  bestRank: Rank | null;
+  draw: Draw | null;
+}
+export interface PurchaseRoundGroup extends RoundSummary {
   totalGames: number;
   tickets: TicketView[];
 }
@@ -78,9 +89,14 @@ export interface GroupedPurchases {
   groups: PurchaseRoundGroup[];
   total: number;
   totalGames: number;
+  purchasedGames: number;
   latestRounds: number[];
   page: number;
   pageSize: number;
+}
+
+export function gameLabel(index: number): string {
+  return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
 }
 
 export function favoriteLabel(

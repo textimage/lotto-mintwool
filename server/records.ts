@@ -8,6 +8,11 @@ import {
   validateNumbers,
   type PurchaseTicket,
   type TicketView,
+  type Draw,
+  type GameResult,
+  type PurchaseRoundGroup,
+  type GroupedPurchases,
+  type RoundSummary,
 } from "../shared/domain.js";
 
 export const numbersSchema = z
@@ -32,6 +37,7 @@ export function qrPurchaseInput(store: Store, raw: string) {
   const qr = parseLottoQr(raw);
   return {
     drawNo: qr.drawNo,
+    payload: qr.payload,
     drawDate: store.draw(qr.drawNo)?.drawDate ?? drawDateFor(qr.drawNo),
     games: qr.games,
     qrFingerprint: createHash("sha256").update(qr.payload).digest("hex"),
@@ -81,7 +87,14 @@ export function ticketView(
   ticket: PurchaseTicket,
   now = new Date(),
 ): TicketView {
-  const draw = store.draw(ticket.drawNo);
+  return evaluatedTicket(ticket, store.draw(ticket.drawNo), now);
+}
+
+function evaluatedTicket(
+  ticket: PurchaseTicket,
+  draw: Draw | undefined,
+  now = new Date(),
+): TicketView {
   const results = ticket.games.map((g) =>
     evaluateGame(g.numbers, draw, ticket.drawNo, g.quantity, now),
   );
@@ -94,6 +107,115 @@ export function ticketView(
         sum + (r.prizeTotal === null ? ticket.games[i].quantity : 0),
       0,
     ),
+  };
+}
+
+export function resultMatches(result: GameResult, status?: string) {
+  return (
+    !status ||
+    (status === "unsettled"
+      ? result.prizeTotal === null
+      : result.status === status)
+  );
+}
+export function purchaseRound(
+  store: Store,
+  tickets: PurchaseTicket[],
+  status?: string,
+): PurchaseRoundGroup {
+  const { drawNo, drawDate } = tickets[0];
+  const draw = store.draw(drawNo);
+  const group: PurchaseRoundGroup = {
+    drawNo,
+    drawDate,
+    draw: draw ?? null,
+    purchasedGames: 0,
+    totalGames: 0,
+    ticketCount: tickets.length,
+    wonGames: 0,
+    confirmedPrize: 0,
+    unsettledGames: 0,
+    bestRank: null,
+    tickets: [],
+  };
+  for (const [index, original] of tickets.entries()) {
+    const ticket = evaluatedTicket(original, draw);
+    ticket.roundTicketIndex = index + 1;
+    const indexes: number[] = [];
+    ticket.results.forEach((r, i) => {
+      const quantity = ticket.games[i].quantity;
+      group.purchasedGames += quantity;
+      if (r.status === "won") {
+        group.wonGames += quantity;
+        if (r.rank && (!group.bestRank || r.rank < group.bestRank))
+          group.bestRank = r.rank;
+      }
+      if (resultMatches(r, status)) {
+        indexes.push(i);
+        group.totalGames += quantity;
+      }
+    });
+    group.confirmedPrize += ticket.confirmedPrize;
+    group.unsettledGames += ticket.unsettledGames;
+    if (indexes.length)
+      group.tickets.push(
+        status ? { ...ticket, matchingIndexes: indexes } : ticket,
+      );
+  }
+  return group;
+}
+export function roundSummary(
+  store: Store,
+  userId: string,
+  drawNo: number,
+): RoundSummary | null {
+  const tickets = store.tickets(userId, { drawNo });
+  if (!tickets.length) return null;
+  const {
+    tickets: _tickets,
+    totalGames: _matches,
+    ...summary
+  } = purchaseRound(store, tickets);
+  return summary;
+}
+export function groupedPurchases(
+  store: Store,
+  userId: string,
+  filters: { month?: string; drawNo?: number },
+  status: string | undefined,
+  page: number,
+): GroupedPurchases {
+  const pageSize = 12;
+  const counts = store.roundCounts(userId, filters);
+  const offset = (page - 1) * pageSize;
+  const selected = status ? counts : counts.slice(offset, offset + pageSize);
+  const groups: PurchaseRoundGroup[] = [];
+  if (selected.length) {
+    const byRound = new Map<number, PurchaseTicket[]>();
+    for (const t of store.tickets(
+      userId,
+      status ? filters : { ...filters, rounds: selected.map((r) => r.drawNo) },
+    )) {
+      const existing = byRound.get(t.drawNo);
+      if (existing) existing.push(t);
+      else byRound.set(t.drawNo, [t]);
+    }
+    for (const tickets of byRound.values()) {
+      const group = purchaseRound(store, tickets, status);
+      if (group.totalGames) groups.push(group);
+    }
+  }
+  const totals = counts.reduce((n, r) => n + r.games, 0);
+  return {
+    groups: status ? groups.slice(offset, offset + pageSize) : groups,
+    total: status ? groups.length : counts.length,
+    totalGames: status ? groups.reduce((n, g) => n + g.totalGames, 0) : totals,
+    purchasedGames: status
+      ? groups.reduce((n, g) => n + g.purchasedGames, 0)
+      : totals,
+    latestRounds: (status ? groups : counts).slice(0, 2).map((r) => r.drawNo),
+    page,
+    pageSize,
   };
 }
 

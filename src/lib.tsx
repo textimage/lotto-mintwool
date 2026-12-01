@@ -7,6 +7,14 @@ import {
   type ReactNode,
 } from "react";
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly ticketId?: string,
+  ) {
+    super(message);
+  }
+}
 export async function api<T>(
   path: string,
   method = "GET",
@@ -27,8 +35,9 @@ export async function api<T>(
   if (!response.ok) {
     if (response.status === 401 && path !== "/auth/login")
       window.dispatchEvent(new Event("lotto:session-expired"));
-    throw new Error(
+    throw new ApiError(
       data.error + (data.details?.length ? " " + data.details[0] : ""),
+      typeof data.ticketId === "string" ? data.ticketId : undefined,
     );
   }
   return data;
@@ -60,16 +69,19 @@ export interface Meta {
   latestJob: import("../shared/domain").SyncJob | null;
 }
 const Context = createContext<{
+  username: string;
   revision: number;
   refresh: () => void;
   toast: (message: string, error?: boolean) => void;
   logout: () => void;
-}>({ revision: 0, refresh() {}, toast() {}, logout() {} });
+}>({ username: "", revision: 0, refresh() {}, toast() {}, logout() {} });
 export function AppProvider({
   children,
+  username,
   logout,
 }: {
   children: ReactNode;
+  username: string;
   logout: () => void;
 }) {
   const [revision, setRevision] = useState(0);
@@ -85,6 +97,7 @@ export function AppProvider({
   return (
     <Context.Provider
       value={{
+        username,
         revision,
         refresh: () => setRevision((n) => n + 1),
         toast: (text, error = false) => setMessage({ text, error }),
@@ -132,34 +145,41 @@ export function syncPollingInterval(
     : 600_000;
 }
 export function useApi<T>(
-  path: string,
+  path: string | null,
   polling: false | number | ((data: T | null) => number) = false,
 ) {
   const { revision } = useApp();
   const [data, setData] = useState<T | null>(null);
+  const [loadedPath, setLoadedPath] = useState<string | null>(null);
+  const [errorPath, setErrorPath] = useState<string | null>(null);
   const [dataRevision, setDataRevision] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   useEffect(() => {
+    if (!path) return;
+    const requestPath = path;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let latestResult: T | null = null;
     const load = async () => {
       try {
-        const result = await api<T>(path);
+        const result = await api<T>(requestPath);
         if (!cancelled) {
           latestResult = result;
           setData(result);
+          setLoadedPath(requestPath);
           setDataRevision(revision);
           setError("");
         }
       } catch (error) {
-        if (!cancelled)
+        if (!cancelled) {
+          setErrorPath(requestPath);
           setError(
             error instanceof Error
               ? error.message
               : "조회 중 오류가 발생했습니다.",
           );
+        }
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -178,7 +198,12 @@ export function useApi<T>(
       clearTimeout(timer);
     };
   }, [path, revision, polling]);
-  return { data, error, loading, dataRevision };
+  return {
+    data: loadedPath === path ? data : null,
+    error: errorPath === path ? error : "",
+    loading: !!path && (loading || (loadedPath !== path && errorPath !== path)),
+    dataRevision,
+  };
 }
 export function useAction() {
   const [busy, setBusy] = useState(false);

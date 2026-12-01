@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Copy, Dices, Heart, LoaderCircle, Target } from "lucide-react";
 import {
   DEFAULT_SCORE_WEIGHTS,
@@ -100,6 +100,8 @@ function ResultContext({ result }: { result: GenerationResult }) {
 }
 
 export function GeneratorPage() {
+  const navigate = useNavigate();
+  const [selected, setSelected] = useState<number[]>([]);
   const [algorithm, setAlgorithm] = useState<GenerationAlgorithm>("random");
   const [count, setCount] = useState(5);
   const [included, setIncluded] = useState("");
@@ -134,6 +136,7 @@ export function GeneratorPage() {
         ...(algorithm === "statistical" ? { scoreWeights } : {}),
       });
       setResult(data);
+      setSelected(data.games.map((_, i) => i));
     });
   }
   function updateRange(index: number, field: "min" | "max", value: number) {
@@ -372,6 +375,23 @@ export function GeneratorPage() {
         <section className="card generated-results" aria-busy={action.busy}>
           <div className="section-top">
             <h2>생성된 조합</h2>
+            {!!games.length && (
+              <button
+                className="button primary-soft"
+                disabled={!selected.length}
+                onClick={() =>
+                  navigate("/purchases?entry=1", {
+                    state: {
+                      seed: {
+                        games: games.filter((_, i) => selected.includes(i)),
+                      },
+                    },
+                  })
+                }
+              >
+                선택 {selected.length}게임 복권 등록
+              </button>
+            )}
             {games.length > 0 && (
               <button
                 className="text-link"
@@ -399,6 +419,19 @@ export function GeneratorPage() {
                 {games.map((numbers, i) => (
                   <article className="generated-game" key={numbers.join(",")}>
                     <div className="generated-row">
+                      <input
+                        className="selection-box"
+                        type="checkbox"
+                        aria-label={i + 1 + "번째 조합 선택"}
+                        checked={selected.includes(i)}
+                        onChange={(e) =>
+                          setSelected((prev) =>
+                            e.target.checked
+                              ? [...prev, i]
+                              : prev.filter((v) => v !== i),
+                          )
+                        }
+                      />
                       <span className="generated-index">
                         {String(i + 1).padStart(2, "0")}
                       </span>
@@ -406,7 +439,7 @@ export function GeneratorPage() {
                       <div>
                         <button
                           className="icon-button"
-                          aria-label={`${i + 1}번째 조합 나의 번호에 저장`}
+                          aria-label={`${i + 1}번째 조합 보관 번호에 저장`}
                           onClick={() => setSave(numbers)}
                         >
                           <Heart size={19} />

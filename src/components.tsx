@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   X,
+  MoreHorizontal,
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
@@ -9,7 +10,12 @@ import {
   Grid3X3,
 } from "lucide-react";
 import { dateLabel, money } from "./lib";
-import type { GameResult, PurchaseGame, TicketView } from "../shared/domain";
+import {
+  gameLabel,
+  type GameResult,
+  type PurchaseGame,
+  type TicketView,
+} from "../shared/domain";
 
 export function Ball({
   number,
@@ -55,7 +61,13 @@ export function Numbers({
       ))}
       {bonus !== undefined && (
         <>
-          <span className="bonus-plus">+</span>
+          <span
+            className="bonus-plus"
+            aria-label="보너스 번호"
+            title="보너스 번호"
+          >
+            +
+          </span>
           <Ball number={bonus} small={small} />
         </>
       )}
@@ -68,7 +80,7 @@ export function PageTitle({
   description,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description?: string;
   children?: ReactNode;
@@ -76,7 +88,7 @@ export function PageTitle({
   return (
     <div className="page-title">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
         {description && <p className="page-description">{description}</p>}
       </div>
@@ -152,7 +164,10 @@ export function Dialog({
       ref={ref}
       className={"dialog " + className}
       aria-labelledby={id}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       onClick={(event) => {
         if (event.target !== ref.current || !ref.current) return;
         const bounds = ref.current.getBoundingClientRect();
@@ -234,22 +249,32 @@ export function NumberInput({
           공백 또는 쉼표로 구분해 입력하세요.
         </p>
       )}
-      {grid && (
-        <div className="number-grid">
-          {Array.from({ length: 45 }, (_, i) => i + 1).map((n) => (
-            <button
-              type="button"
-              key={n}
-              aria-label={`${n}번 ${selected.includes(n) ? "선택 해제" : "선택"}`}
-              aria-pressed={selected.includes(n)}
-              className={selected.includes(n) ? "selected" : ""}
-              onClick={() => toggle(n)}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-      )}
+      {grid && <NumberGrid selected={selected} toggle={toggle} />}
+    </div>
+  );
+}
+export function NumberGrid({
+  selected,
+  toggle,
+}: {
+  selected: number[];
+  toggle: (n: number) => void;
+}) {
+  return (
+    <div className="number-grid">
+      {Array.from({ length: 45 }, (_, i) => i + 1).map((n) => (
+        <button
+          type="button"
+          key={n}
+          aria-label={`${n}번 ${selected.includes(n) ? "선택 해제" : "선택"}`}
+          aria-pressed={selected.includes(n)}
+          disabled={!selected.includes(n) && selected.length >= 6}
+          className={selected.includes(n) ? "selected" : ""}
+          onClick={() => toggle(n)}
+        >
+          {n}
+        </button>
+      ))}
     </div>
   );
 }
@@ -279,67 +304,78 @@ export function TicketCard({
               <span className="muted">{dateLabel(ticket.drawDate)}</span>
             </>
           )}
+          {ticket.roundTicketIndex !== undefined && (
+            <strong className="ticket-position">
+              복권 {ticket.roundTicketIndex} ·{" "}
+              {ticket.games.reduce((sum, g) => sum + g.quantity, 0)}게임
+            </strong>
+          )}
           <span className="source-pill">
             {ticket.source === "qr"
               ? "QR 등록"
               : ticket.source === "favorite"
-                ? "나의 번호"
+                ? "보관 번호"
                 : "직접 입력"}
           </span>
         </div>
         {actions}
       </div>
       <div className="ticket-games">
-        {ticket.games.map((game, i) => (
-          <div className="ticket-game-entry" key={game.id ?? i}>
-            <div className="ticket-game">
-              <span className="game-index">
-                {i < 26 ? String.fromCharCode(65 + i) : i + 1}
-              </span>
-              <Numbers
-                numbers={game.numbers}
-                matched={
-                  ["pending", "missing"].includes(ticket.results[i].status)
-                    ? undefined
-                    : ticket.results[i].matchedNumbers
-                }
-                small
-              />
-              <span className="game-quantity">{game.quantity}개</span>
-              <div className="game-outcome">
-                <Badge result={ticket.results[i]} />
-                <strong
-                  className={
-                    ticket.results[i].status === "won" ? "text-teal" : "muted"
-                  }
-                >
-                  {money(ticket.results[i].prizeTotal)}
-                </strong>
+        {(ticket.matchingIndexes ?? ticket.games.map((_, i) => i)).map((i) => {
+          const game = ticket.games[i],
+            result = ticket.results[i],
+            known = result.status !== "pending" && result.status !== "missing";
+          return (
+            <div className="ticket-game-entry" key={game.id ?? i}>
+              <div className="ticket-game scan-row">
+                <span className="game-index">{gameLabel(i)}</span>
+                <Numbers
+                  numbers={game.numbers}
+                  matched={known ? result.matchedNumbers : undefined}
+                  small
+                />
+                {game.quantity > 1 && (
+                  <span className="game-quantity">×{game.quantity}</span>
+                )}
+                <div className="game-outcome">
+                  <Badge result={result} />
+                  {result.prizeTotal !== null && (
+                    <strong>{money(result.prizeTotal)}</strong>
+                  )}
+                </div>
+                {known && (
+                  <small className="match-note">
+                    본번호 {result.matchedNumbers.length}개 일치
+                    {result.bonusMatched ? " · 보너스 일치" : ""}
+                    {result.rank && result.status !== "won"
+                      ? " · " + result.rank + "등 조건 일치"
+                      : ""}
+                  </small>
+                )}
               </div>
+              {renderGameActions && (
+                <details className="game-tools">
+                  <summary
+                    aria-label={gameLabel(i) + "게임 도구"}
+                    title="게임 도구"
+                  >
+                    <MoreHorizontal size={19} />
+                    <span className="sr-only">게임 도구</span>
+                  </summary>
+                  <div className="ticket-game-actions">
+                    {renderGameActions(game, i)}
+                  </div>
+                </details>
+              )}
             </div>
-            {renderGameActions && (
-              <div className="ticket-game-actions">
-                {renderGameActions(game, i)}
-              </div>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
-      <div className="ticket-footer">
-        {ticket.memo && <span className="ticket-memo">{ticket.memo}</span>}
-        <div>
-          <span>
-            구매번호수{" "}
-            {ticket.games
-              .reduce((sum, game) => sum + game.quantity, 0)
-              .toLocaleString()}
-            개
-          </span>
-          <span>
-            확정 당첨금 <strong>{money(ticket.confirmedPrize)}</strong>
-          </span>
+      {ticket.memo && (
+        <div className="ticket-footer">
+          <span className="ticket-memo">{ticket.memo}</span>
         </div>
-      </div>
+      )}
     </article>
   );
 }

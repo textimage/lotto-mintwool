@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import type { Draw, Favorite, GameResult } from "../shared/domain";
 import { parseNumbers, favoriteLabel } from "../shared/domain";
@@ -36,7 +37,7 @@ function FavoritePicker({
   return (
     <div className="history-favorite-picker">
       <label>
-        나의 번호에서 선택
+        보관 번호에서 선택
         <select
           value={value}
           onChange={(event) => {
@@ -66,14 +67,32 @@ export function HistoryLookup({
   initialNumbers?: number[];
   fixed?: boolean;
 }) {
-  const [numbers, setNumbers] = useState(initialNumbers?.join(" ") ?? "");
-  const [selectedFavorite, setSelectedFavorite] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [rank, setRank] = useState("");
-  const [pagination, setPagination] = useState({ key: "", page: 1 });
+  const [url, setUrl] = useSearchParams();
+  const [local, setLocal] = useState(() => new URLSearchParams());
+  const fields = fixed ? local : url;
+  const numbers = fields.get("numbers") ?? initialNumbers?.join(" ") ?? "";
+  const selectedFavorite = fields.get("favorite") ?? "";
+  const from = fields.get("from") ?? "",
+    to = fields.get("to") ?? "",
+    dateFrom = fields.get("dateFrom") ?? "",
+    dateTo = fields.get("dateTo") ?? "",
+    rank = fields.get("rank") ?? "";
+  const requestedPage = Number(fields.get("page") || 1);
+  const page =
+    Number.isSafeInteger(requestedPage) && requestedPage > 0
+      ? requestedPage
+      : 1;
+  function change(values: Record<string, string>) {
+    const next = new URLSearchParams(fields);
+    if (!("page" in values)) next.delete("page");
+    for (const [key, value] of Object.entries(values)) {
+      if (value || (key === "numbers" && initialNumbers?.length))
+        next.set(key, value);
+      else next.delete(key);
+    }
+    if (fixed) setLocal(next);
+    else setUrl(next, { replace: true, preventScrollReset: true });
+  }
   const [retry, setRetry] = useState(0);
   const [outcome, setOutcome] = useState<{
     key: string;
@@ -81,10 +100,6 @@ export function HistoryLookup({
     error?: string;
   } | null>(null);
   const { revision } = useApp();
-  function editValue(setValue: (value: string) => void, value: string) {
-    setValue(value);
-    setPagination({ key: "", page: 1 });
-  }
   let parsed: number[] | null = null;
   let validationError = "";
   if (numbers.trim()) {
@@ -119,8 +134,6 @@ export function HistoryLookup({
           ...(rank ? { rank: Number(rank) } : {}),
         }
       : null;
-  const filterKey = filters ? JSON.stringify(filters) : "";
-  const page = pagination.key === filterKey ? pagination.page : 1;
   const requestKey = filters ? JSON.stringify({ ...filters, page }) : "";
   const currentOutcome = outcome?.key === requestKey ? outcome : null;
   const data = currentOutcome?.data;
@@ -172,16 +185,17 @@ export function HistoryLookup({
             <FavoritePicker
               value={selectedFavorite}
               onSelect={(favorite) => {
-                setSelectedFavorite(favorite?.id ?? "");
-                editValue(setNumbers, favorite?.numbers.join(" ") ?? "");
+                change({
+                  favorite: favorite?.id ?? "",
+                  numbers: favorite?.numbers.join(" ") ?? "",
+                });
               }}
             />
             <NumberInput
               showHint={false}
               value={numbers}
               onChange={(value) => {
-                setSelectedFavorite("");
-                editValue(setNumbers, value);
+                change({ favorite: "", numbers: value });
               }}
             />
           </div>
@@ -197,7 +211,7 @@ export function HistoryLookup({
                 type="number"
                 min={1}
                 value={from}
-                onChange={(e) => editValue(setFrom, e.target.value)}
+                onChange={(e) => change({ from: e.target.value })}
                 placeholder="1회부터"
               />
             </label>
@@ -207,7 +221,7 @@ export function HistoryLookup({
                 type="number"
                 min={1}
                 value={to}
-                onChange={(e) => editValue(setTo, e.target.value)}
+                onChange={(e) => change({ to: e.target.value })}
                 placeholder="최신까지"
               />
             </label>
@@ -216,7 +230,7 @@ export function HistoryLookup({
               <input
                 type="date"
                 value={dateFrom}
-                onChange={(e) => editValue(setDateFrom, e.target.value)}
+                onChange={(e) => change({ dateFrom: e.target.value })}
               />
             </label>
             <label>
@@ -224,14 +238,14 @@ export function HistoryLookup({
               <input
                 type="date"
                 value={dateTo}
-                onChange={(e) => editValue(setDateTo, e.target.value)}
+                onChange={(e) => change({ dateTo: e.target.value })}
               />
             </label>
             <label>
               표시 등수
               <select
                 value={rank}
-                onChange={(e) => editValue(setRank, e.target.value)}
+                onChange={(e) => change({ rank: e.target.value })}
               >
                 <option value="">전체 당첨</option>
                 {[1, 2, 3, 4, 5].map((value) => (
@@ -357,7 +371,7 @@ export function HistoryLookup({
                   </div>
                   <Pagination
                     {...data}
-                    onChange={(page) => setPagination({ key: filterKey, page })}
+                    onChange={(page) => change({ page: String(page) })}
                   />
                 </>
               ) : (
@@ -406,7 +420,7 @@ export function HistoryDialog({
 }) {
   return (
     <Dialog
-      title="과거 당첨 조회"
+      title="과거 번호 대조"
       description={description}
       className="history-dialog"
       close={close}

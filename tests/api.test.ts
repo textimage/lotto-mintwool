@@ -74,6 +74,77 @@ test("unnamed favorites purchase immediately with the Korean closing-time defaul
   }
 });
 
+test("purchase filters count matching units and keep original game positions for editing", async () => {
+  const h = harness();
+  try {
+    await h.login();
+    const body = {
+      drawNo: 1245,
+      drawDate: drawDateFor(1245),
+      games: [
+        { numbers: [8, 13, 17, 22, 31, 38], quantity: 4 },
+        { numbers: [1, 2, 3, 19, 25, 45], quantity: 3 },
+      ],
+    };
+    const saved = await (await h.call("/purchases", "POST", body)).json();
+    const filtered = await (
+      await h.call("/purchases?groupBy=draw&status=won")
+    ).json();
+    assert.equal(filtered.totalGames, 3);
+    assert.equal(filtered.purchasedGames, 7);
+    assert.deepEqual(filtered.groups[0].tickets[0].matchingIndexes, [1]);
+    assert.equal(filtered.groups[0].wonGames, 3);
+    assert.equal(filtered.groups[0].confirmedPrize, 15000);
+    const detail = await (await h.call("/purchases/" + saved.id)).json();
+    assert.equal(detail.ticket.games[0].quantity, 4);
+    assert.equal(detail.draw.drawNo, 1245);
+    assert.equal((await h.call("/purchases/absent")).status, 404);
+    const missing = await (
+      await h.call("/purchases?groupBy=draw&status=unsettled")
+    ).json();
+    assert.equal(missing.totalGames, 0);
+  } finally {
+    h.store.close();
+  }
+});
+test("a retried purchase returns its ticket and a new purchase key permits the same numbers", async () => {
+  const h = harness();
+  try {
+    await h.login();
+    const body = {
+      requestKey: randomUUID(),
+      drawNo: 1245,
+      drawDate: drawDateFor(1245),
+      games: [{ numbers: [1, 2, 3, 4, 5, 6], quantity: 2 }],
+    };
+    const responses = await Promise.all([
+      h.call("/purchases", "POST", body),
+      h.call("/purchases", "POST", body),
+    ]);
+    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 201]);
+    const tickets = await Promise.all(responses.map((r) => r.json()));
+    assert.equal(tickets[0].id, tickets[1].id);
+    assert.equal(
+      (await h.call("/purchases", "POST", { ...body, memo: "different" }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (
+        await h.call("/purchases", "POST", {
+          ...body,
+          requestKey: randomUUID(),
+        })
+      ).status,
+      201,
+    );
+    const list = await (await h.call("/purchases")).json();
+    assert.equal(list.tickets.length, 2);
+  } finally {
+    h.store.close();
+  }
+});
+
 test("grouped purchases filter before grouping and never split a round across pages", async () => {
   const h = harness();
   try {

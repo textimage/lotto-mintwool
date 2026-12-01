@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowUpRight,
   Search,
@@ -32,7 +32,7 @@ export function HistoryPage() {
     <>
       <PageTitle
         eyebrow="HISTORICAL MATCH"
-        title="과거 당첨 조회"
+        title="과거 번호 대조"
         description="나의 조합을 과거 추첨 결과와 비교해 보세요."
       />
       <HistoryLookup
@@ -44,19 +44,24 @@ export function HistoryPage() {
 }
 
 export function DrawsPage() {
-  const location = useLocation();
-  const initialQuery = new URLSearchParams(location.search).get("round") ?? "";
-  const [input, setInput] = useState(initialQuery);
-  const [query, setQuery] = useState(initialQuery);
-  const [page, setPage] = useState(1);
-  const [detail, setDetail] = useState<Draw | null>(null);
+  const [params, setParams] = useSearchParams();
+  const query = params.get("round") ?? "";
+  const [input, setInput] = useState(query);
+  const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
+  const detailNo = params.get("detail");
+  const detailState = useApi<Draw>(
+    detailNo ? "/draws/" + encodeURIComponent(detailNo) : null,
+  );
+  const detail = detailState.data;
   const taxRule = detail ? lottoTaxRule(detail.drawDate) : null;
-  useEffect(() => {
-    const value = new URLSearchParams(location.search).get("round");
-    setInput(value ?? "");
-    setQuery(value ?? "");
-    setPage(1);
-  }, [location.search]);
+  useEffect(() => setInput(query), [query]);
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key === "round") next.delete("page");
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
   const { data, loading, error } = useApi<{
     draws: Draw[];
     total: number;
@@ -67,7 +72,7 @@ export function DrawsPage() {
     <>
       <PageTitle
         eyebrow="DRAW ARCHIVE"
-        title="회차별 결과"
+        title="공식 추첨 결과"
         description="첫 회부터 최신까지, 추첨 결과와 등수별 배당을 확인하세요."
       >
         <Link to="/settings" className="button subtle">
@@ -80,8 +85,7 @@ export function DrawsPage() {
           className="search-form"
           onSubmit={(e) => {
             e.preventDefault();
-            setQuery(input.trim().replaceAll(".", "-"));
-            setPage(1);
+            update("round", input.trim().replaceAll(".", "-"));
           }}
         >
           <Search size={19} />
@@ -97,8 +101,7 @@ export function DrawsPage() {
           className="button subtle draw-reset"
           onClick={() => {
             setInput("");
-            setQuery("");
-            setPage(1);
+            update("round", "");
           }}
         >
           전체 보기
@@ -173,7 +176,9 @@ export function DrawsPage() {
                           <td>
                             <button
                               className="button subtle"
-                              onClick={() => setDetail(draw)}
+                              onClick={() =>
+                                update("detail", String(draw.drawNo))
+                              }
                               aria-label={`${draw.drawNo}회 상세 결과`}
                             >
                               상세
@@ -185,7 +190,11 @@ export function DrawsPage() {
                     </tbody>
                   </table>
                 </div>
-                <Pagination {...data} unit="회차" onChange={setPage} />
+                <Pagination
+                  {...data}
+                  unit="회차"
+                  onChange={(n) => update("page", String(n))}
+                />
               </>
             ) : (
               <Empty
@@ -196,14 +205,29 @@ export function DrawsPage() {
           </section>
         )
       )}
+      {detailNo && !detail && (
+        <Dialog title="공식 추첨 결과" close={() => update("detail", "")}>
+          {detailState.error ? (
+            <ErrorBox error={detailState.error} />
+          ) : (
+            <Loading />
+          )}
+        </Dialog>
+      )}
       {detail && (
         <Dialog
           title={`제 ${detail.drawNo}회 당첨 결과`}
           description={dateLabel(detail.drawDate) + " 추첨"}
-          close={() => setDetail(null)}
+          close={() => update("detail", "")}
           className="draw-detail-dialog"
         >
           <div className="draw-detail">
+            <Link
+              className="button primary-soft"
+              to={"/purchases?drawNo=" + detail.drawNo}
+            >
+              이 회차의 내 복권
+            </Link>
             <Numbers numbers={detail.numbers} bonus={detail.bonusNumber} />
             <div className="table-scroll">
               <table className="data-table draw-detail-table">

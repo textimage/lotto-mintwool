@@ -1,0 +1,621 @@
+/* Personal purchase record and entry screens */
+.home-personal {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.home-personal > .card {
+  padding: 20px 24px;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.home-personal h2 {
+  font-size: clamp(21px, 2.3vw, 30px);
+  line-height: 1.26;
+  letter-spacing: -0.045em;
+}
+.home-personal p,
+.home-label,
+.entry-round span,
+.datechip,
+.match-note,
+.list-summary,
+.round-toggle small {
+  color: #575362;
+}
+.home-label {
+  font-size: 13px;
+  font-weight: 650;
+}
+.home-last {
+  background: #edf6f0;
+  border-color: #cfe4d6;
+}
+.home-last h2,
+.home-last .text-link {
+  color: #155c49;
+}
+.home-personal .text-link {
+  justify-self: start;
+  min-height: 36px;
+}
+.bottom-nav {
+  display: none;
+}
+.tools-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+.tools-list .card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+}
+.tools-list .card svg:last-child {
+  margin-left: auto;
+}
+.purchase-controls {
+  padding: 14px 18px;
+  margin: 0 0 15px;
+}
+.list-filter-head,
+.list-summary,
+.round-toggle,
+.official-numbers,
+.entry-round,
+.capture-buttons,
+.entry-game-line,
+.row-options,
+.entry-footer,
+.receipt-total,
+.favorite-pick {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.list-filter-head,
+.entry-round,
+.entry-footer,
+.receipt-total,
+.list-summary {
+  justify-content: space-between;
+}
+.list-summary {
+  margin-top: 8px;
+  min-height: 25px;
+  font-size: 13px;
+}
+.filter-chips {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.filter-chip {
+  min-height: 36px;
+  padding: 5px 13px;
+  color: #484451;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 20px;
+  font-weight: 650;
+}
+.filter-chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: #a98bdc;
+  color: #5325a5;
+}
+.purchase-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin-top: 12px;
+}
+.purchase-search label {
+  min-width: 105px;
+  flex: 1;
+}
+.round-toggle {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: white;
+  padding: 15px 18px;
+}
+.round-toggle > span:first-child {
+  flex: 1;
+}
+.round-toggle strong {
+  font-size: 18px;
+}
+.round-toggle small {
+  font-size: 12px;
+}
+.round-toggle[aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+.round-amount {
+  text-align: right;
+  display: grid;
+  color: #235b48;
+  font-size: 13px;
+}
+.round-amount span {
+  color: #403c46;
+}
+.official-numbers {
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  background: #f6f5f8;
+  font-size: 13px;
+}
+.official-numbers .numbers {
+  flex-wrap: nowrap;
+}
+.official-numbers > .text-link {
+  margin-left: auto;
+}
+.purchase-round-tickets .ticket-heading {
+  margin-bottom: 6px;
+}
+.ticket-game-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 8px 0;
+  gap: 6px;
+}
+.scan-row.ticket-game {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+}
+.scan-row .game-outcome {
+  display: flex;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  align-items: center;
+}
+.scan-row .game-quantity {
+  margin: 0;
+}
+.scan-row .match-note {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.game-tools {
+  position: relative;
+  text-align: right;
+}
+.game-tools summary,
+.ticket-manage summary,
+.entry-memo summary {
+  cursor: pointer;
+  color: #514860;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 2px;
+}
+.game-tools .ticket-game-actions {
+  margin: 0;
+  padding: 3px;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.game-tools[open] {
+  grid-column: 1/-1;
+  text-align: left;
+}
+.ticket-manage {
+  margin: 12px 0;
+}
+.purchase-detail .receipt-total {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 12px 0;
+}
+.purchase-detail .ticket-card {
+  box-shadow: none;
+  border: 0;
+  padding: 12px 0;
+}
+.ticket-games .ball,
+.official-numbers .ball,
+.entry-rows .ball,
+.history-results .ball {
+  color: #262333;
+}
+.ball.dim {
+  opacity: 1;
+  background: color-mix(in srgb, var(--gray) 22%, #fff);
+  color: #423d48;
+}
+.ball.marked {
+  outline: 2px solid #13634f;
+  outline-offset: 1px;
+}
+.entry-dialog {
+  width: min(560px, calc(100% - 24px));
+  max-height: min(90dvh, 900px);
+  padding: 0;
+}
+.entry-dialog .dialog-inner {
+  padding: 0;
+}
+.entry-dialog .dialog-heading {
+  margin: 0;
+  padding: 18px 20px 10px;
+}
+.entry-fields {
+  min-width: 0;
+  padding: 0 20px;
+  margin: 0;
+  border: 0;
+  display: grid;
+  gap: 12px;
+}
+.entry-round {
+  background: #f5f2fa;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.entry-round strong {
+  font-size: 17px;
+}
+.entry-round span {
+  font-size: 13px;
+}
+.capture-buttons > *:not(input) {
+  flex: 1;
+}
+.capture .error-box {
+  margin-top: 8px;
+}
+.paste-label textarea {
+  resize: vertical;
+  width: 100%;
+  min-height: 56px;
+  padding: 9px 11px;
+}
+.entry-game {
+  border-top: 1px solid var(--border);
+  padding: 4px 0;
+}
+.entry-game-line {
+  min-height: 40px;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.entry-game-line > strong {
+  min-width: 15px;
+}
+.entry-game-line .row-edit {
+  margin-left: auto;
+}
+.entry-game-line .numbers {
+  flex-wrap: nowrap;
+}
+.entry-rows:empty {
+  display: none;
+}
+.row-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: #f7f6f9;
+  border-radius: 8px;
+}
+.row-editor .number-grid {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+  gap: 4px;
+}
+.row-editor .number-grid button {
+  width: auto;
+  min-height: 44px;
+  height: auto;
+}
+.number-grid button:disabled {
+  cursor: default;
+}
+.row-options {
+  flex-wrap: wrap;
+  align-items: end;
+}
+.row-options label {
+  width: 68px;
+}
+.row-options input {
+  width: 100%;
+}
+.row-error {
+  color: #9d382b;
+  margin: 2px 0;
+  font-size: 13px;
+}
+.import-choice {
+  padding: 13px;
+  background: #f5f1fa;
+  border-radius: 9px;
+}
+.import-choice p {
+  margin: 4px 0 8px;
+}
+.grid-entry {
+  justify-self: start;
+}
+.entry-memo input {
+  width: 100%;
+}
+.entry-footer {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  border-top: 1px solid var(--border);
+  padding: 12px 20px;
+  margin-top: 12px;
+  z-index: 1;
+}
+.favorite-pick {
+  min-width: 0;
+}
+.favorite-pick input,
+.selection-box {
+  width: 19px;
+  height: 19px;
+  min-height: 19px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.generated-results .section-top {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.generated-row {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .app-main {
+    padding-bottom: calc(65px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 15;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .bottom-nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 54px;
+    font-size: 12px;
+    color: #595362;
+    font-weight: 620;
+  }
+  .bottom-nav a[aria-current] {
+    color: var(--accent-strong);
+  }
+  .toast {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .home-personal {
+    gap: 8px;
+    margin-bottom: 12px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .home-personal > .card {
+    padding: 13px 11px;
+    gap: 4px;
+  }
+  .home-personal h2 {
+    font-size: 20px;
+  }
+  .home-personal p {
+    font-size: 12px;
+  }
+  .home-personal .text-link,
+  .list-filter-head .text-link,
+  .round-toggle,
+  .entry-round button,
+  .row-edit,
+  .filter-chip,
+  .game-tools summary,
+  .ticket-manage summary,
+  .entry-memo summary {
+    min-height: 44px;
+  }
+  .purchase-controls {
+    padding: 10px;
+  }
+  .purchase-search {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .purchase-search label {
+    min-width: 0;
+  }
+  .filter-chips {
+    gap: 3px;
+  }
+  .filter-chip {
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+  .round-toggle,
+  .official-numbers {
+    padding: 10px 12px;
+  }
+  .round-toggle {
+    gap: 5px;
+  }
+  .official-numbers .ball.small {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+  .official-numbers .numbers {
+    gap: 4px;
+  }
+  .ticket-game-entry {
+    grid-template-columns: 1fr;
+    padding: 6px 0;
+  }
+  .scan-row .game-outcome {
+    margin-left: 18px;
+  }
+  .game-tools {
+    text-align: left;
+  }
+  .game-tools summary {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+  }
+  .entry-dialog .dialog-heading {
+    padding: 12px 14px 8px;
+  }
+  .entry-fields,
+  .entry-footer {
+    padding-inline: 14px;
+  }
+  .entry-game-line .ball.small {
+    width: 27px;
+    height: 27px;
+    font-size: 12px;
+  }
+  .entry-game-line .numbers {
+    gap: 4px;
+  }
+  .favorite-pick {
+    width: 100%;
+    justify-content: center;
+  }
+  .favorite-pick .numbers {
+    display: flex;
+    width: auto;
+  }
+}
+
+/* Keep the six purchased numbers legible in every result state. */
+.ball-1 {
+  --ball-tone: var(--yellow);
+}
+.ball-2 {
+  --ball-tone: var(--blue);
+}
+.ball-3 {
+  --ball-tone: var(--red);
+}
+.ball-4 {
+  --ball-tone: var(--gray);
+}
+.ball-5 {
+  --ball-tone: var(--green);
+}
+.ball,
+.latest-card .ball {
+  color: #292532;
+}
+.ball.dim {
+  background: color-mix(in srgb, var(--ball-tone, #c8c6ce) 32%, white);
+  color: #34303b;
+}
+.ticket-position {
+  font-size: 13px;
+  color: #47414f;
+}
+.receipt-saved {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: #e4f4e9;
+  color: #185d48;
+  font-size: 12px;
+  font-weight: 700;
+}
+.receipt-chips {
+  margin: 12px 0 6px;
+}
+.receipt-empty {
+  padding: 15px 4px;
+  color: #575362;
+}
+.receipt-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: white;
+  padding: 10px 0 4px;
+}
+.receipt-total {
+  flex-wrap: wrap;
+}
+.draft-clear {
+  justify-self: end;
+  min-height: 32px;
+}
+.ticket-game-entry .game-tools summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  line-height: 1;
+}
+.game-tools summary::marker {
+  content: "";
+}
+@media (max-width: 760px) {
+  .ticket-game-entry {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: start;
+    gap: 3px;
+  }
+  .ticket-game-entry .game-tools summary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .scan-row .numbers {
+    gap: 4px;
+  }
+  .scan-row.ticket-game {
+    gap: 6px;
+  }
+  .purchase-detail .dialog-inner {
+    padding-bottom: 6px;
+  }
+  .receipt-footer {
+    padding: 9px 0 6px;
+  }
+}
+@media (max-width: 365px) {
+  .home-personal {
+    grid-template-columns: 1fr;
+  }
+  .list-filter-head {
+    flex-wrap: wrap;
+  }
+}

@@ -3,7 +3,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { z, ZodError } from "zod";
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { IncomingMessage } from "node:http";
@@ -21,6 +21,10 @@ import {
   purchaseInput as recordsPurchaseInput,
   ticketView as recordsTicketView,
   history,
+  groupedPurchases,
+  roundSummary,
+  resultMatches,
+  qrPurchaseInput,
 } from "./records.js";
 import {
   hashPassword,
@@ -36,10 +40,9 @@ import {
   roundForDate,
   koreanDate,
   nextPurchaseRound,
-  parseLottoQr,
   type Favorite,
   type PurchaseTicket,
-  type PurchaseRoundGroup,
+  publishedCandidate,
   type SyncJob,
 } from "../shared/domain.js";
 
@@ -263,7 +266,11 @@ export function createApp(
     return c.json({ ok: true });
   });
   const coverage = () => {
-    const draws = store.draws();
+    const draws = store.sql
+      .prepare(
+        "SELECT draw_no AS drawNo,status FROM draws ORDER BY draw_no DESC",
+      )
+      .all() as Pick<import("../shared/domain.js").Draw, "drawNo" | "status">[];
     const latest = draws[0]?.drawNo ?? 0;
     const present = new Set(draws.map((d) => d.drawNo));
     return {
@@ -289,8 +296,15 @@ export function createApp(
       .string()
       .regex(/^\d{4}-\d{2}$/)
       .parse(c.req.query("month") ?? koreanDate().slice(0, 7));
-    const all = store.tickets(c.get("user").id).map(ticketView);
-    const selected = all.filter((t) => t.drawDate.startsWith(month));
+    const userId = c.get("user").id;
+    const selected = store.tickets(userId, { month }).map(ticketView);
+    const nextRound = nextPurchaseRound();
+    const coverageData = coverage();
+    const last = store.sql
+      .prepare(
+        "SELECT MAX(draw_no) AS no FROM tickets WHERE user_id=? AND draw_no<=?",
+      )
+      .get(userId, publishedCandidate()) as { no: number | null };
     const confirmedPrize = selected.reduce(
       (sum, t) => sum + t.confirmedPrize,
       0,
@@ -314,17 +328,19 @@ export function createApp(
     );
     return c.json({
       month,
-      latest: store.draws()[0] ?? null,
-      nextRound: nextPurchaseRound(),
-      nextDate: drawDateFor(nextPurchaseRound()),
+      latest: coverageData.latest ? store.draw(coverageData.latest) : null,
+      nextRound,
+      nextDate: drawDateFor(nextRound),
       confirmedPrize,
       totalGames,
       unsettledGames,
       wonGames,
       settledGames: totalGames - unsettledGames,
-      recent: all.slice(0, 5),
+      currentPurchase: roundSummary(store, userId, nextRound),
+      lastPurchase: last.no ? roundSummary(store, userId, last.no) : null,
+      recent: store.tickets(userId, { limit: 5 }).map(ticketView),
       favoriteCount: store.favorites(c.get("user").id).length,
-      coverage: coverage(),
+      coverage: coverageData,
       latestJob: store.latestJob(),
     });
   });
@@ -390,51 +406,22 @@ export function createApp(
     return c.json({ drawNo: no, drawDate: date });
   });
   app.get("/api/purchases", (c) => {
-    let tickets = store.tickets(c.get("user").id).map(ticketView);
-    if (c.req.query("month"))
-      tickets = tickets.filter((t) =>
-        t.drawDate.startsWith(c.req.query("month")!),
-      );
-    if (c.req.query("drawNo"))
-      tickets = tickets.filter(
-        (t) => t.drawNo === Number(c.req.query("drawNo")),
-      );
+    const userId = c.get("user").id;
+    const filters = {
+      month: c.req.query("month"),
+      drawNo: c.req.query("drawNo") ? Number(c.req.query("drawNo")) : undefined,
+    };
     const status = c.req.query("status");
-    if (status)
-      tickets = tickets.filter((t) =>
-        t.results.some((r) => r.status === status),
+    const page = Math.max(1, Math.floor(Number(c.req.query("page")) || 1));
+    if (c.req.query("groupBy") === "draw")
+      return c.json(groupedPurchases(store, userId, filters, status, page));
+    const tickets = store
+      .tickets(userId, filters)
+      .map(ticketView)
+      .filter(
+        (t) => !status || t.results.some((r) => resultMatches(r, status)),
       );
-    const page = Math.max(1, Number(c.req.query("page")) || 1);
     const size = 12;
-    if (c.req.query("groupBy") === "draw") {
-      const byRound = new Map<number, PurchaseRoundGroup>();
-      for (const ticket of tickets) {
-        let group = byRound.get(ticket.drawNo);
-        if (!group) {
-          group = {
-            drawNo: ticket.drawNo,
-            drawDate: ticket.drawDate,
-            totalGames: 0,
-            tickets: [],
-          };
-          byRound.set(ticket.drawNo, group);
-        }
-        group.tickets.push(ticket);
-        group.totalGames += ticket.games.reduce(
-          (sum, game) => sum + game.quantity,
-          0,
-        );
-      }
-      const groups = [...byRound.values()].sort((a, b) => b.drawNo - a.drawNo);
-      return c.json({
-        groups: groups.slice((page - 1) * size, page * size),
-        total: groups.length,
-        totalGames: groups.reduce((sum, group) => sum + group.totalGames, 0),
-        latestRounds: groups.slice(0, 2).map((group) => group.drawNo),
-        page,
-        pageSize: size,
-      });
-    }
     return c.json({
       tickets: tickets.slice((page - 1) * size, page * size),
       total: tickets.length,
@@ -442,21 +429,74 @@ export function createApp(
       pageSize: size,
     });
   });
-  app.post("/api/purchases", async (c) =>
-    c.json(
-      ticketView(
-        store.saveTicket(
-          c.get("user").id,
-          purchaseInput(await c.req.json(), c.get("user").id),
-        ),
-      ),
-      201,
-    ),
-  );
+  app.get("/api/purchases/:id", (c) => {
+    const ticket = store.tickets(c.get("user").id, {
+      id: c.req.param("id"),
+    })[0];
+    if (!ticket) return c.json({ error: "복권을 찾을 수 없습니다." }, 404);
+    return c.json({
+      ticket: ticketView(ticket),
+      draw: store.draw(ticket.drawNo) ?? null,
+      latestJob: store.latestJob(),
+    });
+  });
+  app.post("/api/purchases", async (c) => {
+    const userId = c.get("user").id;
+    const raw = await c.req.json();
+    const input = purchaseInput(raw, userId);
+    const key = z.string().uuid().optional().parse(raw.requestKey);
+    const hash = createHash("sha256")
+      .update(JSON.stringify(input))
+      .digest("hex");
+    const response = store.sql
+      .transaction(() => {
+        if (key) {
+          const cached = store.sql
+            .prepare(
+              "SELECT ticket_id,body_hash FROM ticket_requests WHERE user_id=? AND request_key=?",
+            )
+            .get(userId, key) as
+            { ticket_id: string; body_hash: string } | undefined;
+          if (cached) {
+            if (cached.body_hash !== hash)
+              return {
+                status: 409 as const,
+                body: { error: "다른 내용으로 이미 사용된 등록 요청입니다." },
+              };
+            return {
+              status: 200 as const,
+              body: ticketView(
+                store.tickets(userId, { id: cached.ticket_id })[0],
+              ),
+            };
+          }
+        }
+        const duplicate =
+          input.qrFingerprint && store.ticketByQr(userId, input.qrFingerprint);
+        if (duplicate)
+          return {
+            status: 409 as const,
+            body: {
+              error: "이미 등록한 복권 QR입니다.",
+              ticketId: duplicate.id,
+            },
+          };
+        const ticket = store.saveTicket(userId, input);
+        if (key)
+          store.sql
+            .prepare(
+              "INSERT INTO ticket_requests(user_id,request_key,body_hash,ticket_id) VALUES(?,?,?,?)",
+            )
+            .run(userId, key, hash, ticket.id);
+        return { status: 201 as const, body: ticketView(ticket) };
+      })
+      .immediate();
+    return c.json(response.body, response.status);
+  });
   app.put("/api/purchases/:id", async (c) => {
-    const ticket = store
-      .tickets(c.get("user").id)
-      .find((t) => t.id === c.req.param("id"));
+    const ticket = store.tickets(c.get("user").id, {
+      id: c.req.param("id"),
+    })[0];
     if (!ticket) return c.json({ error: "구매 기록을 찾지 못했습니다." }, 404);
     if (ticket.source === "qr") {
       const raw = z
@@ -493,10 +533,11 @@ export function createApp(
     const { raw } = z
       .object({ raw: z.string().max(2048) })
       .parse(await c.req.json());
-    const qr = parseLottoQr(raw);
+    const { qrFingerprint, ...qr } = qrPurchaseInput(store, raw);
     return c.json({
       ...qr,
-      drawDate: store.draw(qr.drawNo)?.drawDate ?? drawDateFor(qr.drawNo),
+      existingTicketId:
+        store.ticketByQr(c.get("user").id, qrFingerprint)?.id ?? null,
     });
   });
   app.post("/api/history", async (c) => {

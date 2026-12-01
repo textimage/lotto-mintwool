@@ -104,7 +104,11 @@ test("pending migrations are applied once and a failed version rolls back its ch
   const sql = new Database(":memory:");
   try {
     sql.pragma("foreign_keys = ON");
-    assert.deepEqual(applyMigrations(sql), [1, 2, 3]);
+    assert.deepEqual(
+      applyMigrations(sql),
+      migrations.map((m) => m.version),
+    );
+    const nextVersion = migrations.length + 1;
     sql
       .prepare("INSERT INTO users VALUES(?,?,?,?)")
       .run("owner", "user", "hash", "date");
@@ -113,7 +117,7 @@ test("pending migrations are applied once and a failed version rolls back its ch
     const broken = [
       ...migrations,
       {
-        version: 4,
+        version: nextVersion,
         apply(db: Database.Database) {
           called++;
           db.exec(
@@ -146,13 +150,13 @@ test("pending migrations are applied once and a failed version rolls back its ch
     const repaired = [
       ...migrations,
       {
-        version: 4,
+        version: nextVersion,
         apply(db: Database.Database) {
           db.exec("CREATE TABLE new_feature(id INTEGER)");
         },
       },
     ];
-    assert.deepEqual(applyMigrations(sql, repaired), [4]);
+    assert.deepEqual(applyMigrations(sql, repaired), [nextVersion]);
     assert.deepEqual(applyMigrations(sql, repaired), []);
     assert.throws(() => applyMigrations(sql), /현재 앱 버전/);
   } finally {

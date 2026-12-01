@@ -65,6 +65,21 @@ export const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 4,
+    apply(sql) {
+      sql.exec(`
+        CREATE INDEX tickets_owner_round ON tickets(user_id, draw_no DESC, created_at DESC);
+        CREATE TABLE ticket_requests (
+          user_id TEXT NOT NULL REFERENCES users(id),
+          request_key TEXT NOT NULL,
+          body_hash TEXT NOT NULL,
+          ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+          PRIMARY KEY(user_id, request_key)
+        );
+      `);
+    },
+  },
 ];
 
 export function applyMigrations(

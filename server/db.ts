@@ -210,33 +210,80 @@ export class Store {
       .prepare("DELETE FROM favorites WHERE id=? AND user_id=?")
       .run(id, userId).changes;
   }
-  tickets(userId: string): PurchaseTicket[] {
-    return (
-      this.sql
-        .prepare(
-          "SELECT * FROM tickets WHERE user_id=? ORDER BY draw_no DESC,created_at DESC",
-        )
-        .all(userId) as Record<string, unknown>[]
-    ).map((row) => ({
-      id: String(row.id),
-      drawNo: Number(row.draw_no),
-      drawDate: String(row.draw_date),
-      memo: String(row.memo),
-      source: row.source as PurchaseTicket["source"],
-      favoriteId: row.favorite_id as string | null,
-      qrFingerprint: row.qr_fingerprint as string | null,
-      createdAt: String(row.created_at),
-      updatedAt: String(row.updated_at),
-      games: (
-        this.sql
-          .prepare("SELECT * FROM games WHERE ticket_id=? ORDER BY position")
-          .all(row.id) as Record<string, unknown>[]
-      ).map((g) => ({
-        id: String(g.id),
-        numbers: JSON.parse(String(g.numbers)),
-        quantity: Number(g.quantity),
-      })),
-    }));
+  private ticketWhere(
+    userId: string,
+    filters: {
+      id?: string;
+      month?: string;
+      drawNo?: number;
+      rounds?: number[];
+    },
+  ) {
+    const terms = ["t.user_id = ?"];
+    const values: (number | string)[] = [userId];
+    if (filters.id !== undefined) {
+      terms.push("t.id = ?");
+      values.push(filters.id);
+    }
+    if (filters.drawNo !== undefined) {
+      terms.push("t.draw_no = ?");
+      values.push(filters.drawNo);
+    }
+    if (filters.month) {
+      terms.push("t.draw_date >= ? AND t.draw_date < ?");
+      values.push(filters.month + "-01", filters.month + "-32");
+    }
+    if (filters.rounds) {
+      terms.push(
+        "t.draw_no IN (" + filters.rounds.map(() => "?").join(",") + ")",
+      );
+      values.push(...filters.rounds);
+    }
+    return { where: terms.join(" AND "), values };
+  }
+  roundCounts(userId: string, filters: { month?: string; drawNo?: number }) {
+    const { where, values } = this.ticketWhere(userId, filters);
+    return this.sql
+      .prepare(
+        "SELECT t.draw_no AS drawNo, SUM(g.quantity) AS games FROM tickets t JOIN games g ON g.ticket_id=t.id WHERE " +
+          where +
+          " GROUP BY t.draw_no ORDER BY t.draw_no DESC",
+      )
+      .all(...values) as { drawNo: number; games: number }[];
+  }
+  tickets(
+    userId: string,
+    filters: {
+      id?: string;
+      month?: string;
+      drawNo?: number;
+      rounds?: number[];
+      limit?: number;
+    } = {},
+  ): PurchaseTicket[] {
+    const { where, values } = this.ticketWhere(userId, filters);
+    const limit = filters.limit === undefined ? "" : " LIMIT ?";
+    if (filters.limit !== undefined) values.push(filters.limit);
+    const rows = this.sql
+      .prepare(
+        `
+      SELECT t.id,t.draw_no AS drawNo,t.draw_date AS drawDate,t.memo,t.source,
+             t.favorite_id AS favoriteId,t.qr_fingerprint AS qrFingerprint,
+             t.created_at AS createdAt,t.updated_at AS updatedAt,
+             (SELECT json_group_array(json_object('id',g.id,'numbers',json(g.numbers),'quantity',g.quantity) ORDER BY g.position)
+              FROM games g WHERE g.ticket_id=t.id) AS games
+      FROM tickets t WHERE ` +
+          where +
+          " ORDER BY t.draw_no DESC,t.created_at DESC,t.rowid DESC" +
+          limit,
+      )
+      .all(...values) as (Omit<PurchaseTicket, "games"> & { games: string })[];
+    return rows.map((row) => ({ ...row, games: JSON.parse(row.games) }));
+  }
+  ticketByQr(userId: string, fingerprint: string) {
+    return this.sql
+      .prepare("SELECT id FROM tickets WHERE user_id=? AND qr_fingerprint=?")
+      .get(userId, fingerprint) as { id: string } | undefined;
   }
   saveTicket(
     userId: string,
@@ -244,7 +291,7 @@ export class Store {
     id: string = randomUUID(),
     dates: { createdAt?: string; updatedAt?: string } = {},
   ): PurchaseTicket {
-    const old = this.tickets(userId).find((t) => t.id === id);
+    const old = this.tickets(userId, { id })[0];
     const now = new Date().toISOString();
     this.sql.transaction(() => {
       this.sql
@@ -275,7 +322,7 @@ export class Store {
         ),
       );
     })();
-    return this.tickets(userId).find((t) => t.id === id)!;
+    return this.tickets(userId, { id })[0]!;
   }
   deleteTicket(id: string, userId: string) {
     return this.sql

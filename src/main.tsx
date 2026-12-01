@@ -34,23 +34,45 @@ import {
   syncPollingInterval,
   type Meta,
 } from "./lib";
-import { Dashboard, Favorites, Purchases } from "./pages/records";
+import { Dashboard, Favorites } from "./pages/records";
+import { Purchases } from "./pages/purchases";
 import { HistoryPage, DrawsPage, StatisticsPage } from "./pages/analysis";
 import { GeneratorPage } from "./pages/generator";
 import { SettingsPage } from "./pages/settings";
 import "./styles.css";
+import "./purchases.css";
 import "@fontsource-variable/noto-sans-kr";
 
 const navigation = [
-  { path: "/", name: "대시보드", icon: LayoutDashboard },
-  { path: "/favorites", name: "나의 번호", icon: Heart },
-  { path: "/purchases", name: "구입한 번호", icon: Ticket },
-  { path: "/history", name: "과거 당첨 조회", icon: History },
-  { path: "/draws", name: "회차별 결과", icon: ListOrdered },
+  { path: "/", name: "홈", icon: LayoutDashboard },
+  { path: "/purchases", name: "내 복권", icon: Ticket },
+  { path: "/favorites", name: "보관 번호", icon: Heart },
+  { path: "/draws", name: "공식 추첨 결과", icon: ListOrdered },
+  { path: "/history", name: "과거 번호 대조", icon: History },
   { path: "/statistics", name: "번호 통계", icon: BarChart3 },
   { path: "/generator", name: "번호 생성", icon: Dices },
   { path: "/settings", name: "설정", icon: Settings },
 ];
+function ToolsPage() {
+  return (
+    <>
+      <h1>번호 도구</h1>
+      <div className="tools-list">
+        {navigation
+          .filter((n) =>
+            ["/generator", "/statistics", "/history"].includes(n.path),
+          )
+          .map((n) => (
+            <Link className="card" key={n.path} to={n.path}>
+              <n.icon size={22} />
+              <strong>{n.name}</strong>
+              <ChevronRight size={18} />
+            </Link>
+          ))}
+      </div>
+    </>
+  );
+}
 function Logo() {
   return (
     <span className="brand">
@@ -75,7 +97,7 @@ function Root() {
     return () => window.removeEventListener("lotto:session-expired", expired);
   }, []);
   return (
-    <AppProvider logout={() => setUser(null)}>
+    <AppProvider username={user?.username ?? ""} logout={() => setUser(null)}>
       {loading ? (
         <div className="boot-screen">
           <Logo />
@@ -181,7 +203,8 @@ function Shell({ username }: { username: string }) {
     return () => window.removeEventListener("keydown", close);
   }, []);
   const current =
-    navigation.find((n) => n.path === location.pathname)?.name ?? "로또 6/45";
+    navigation.find((n) => n.path === location.pathname)?.name ??
+    (location.pathname === "/tools" ? "번호 도구" : "로또 6/45");
   async function signout() {
     try {
       await api("/auth/logout", "POST", {});
@@ -287,6 +310,7 @@ function Shell({ username }: { username: string }) {
             <Route path="/draws" element={<DrawsPage />} />
             <Route path="/statistics" element={<StatisticsPage />} />
             <Route path="/generator" element={<GeneratorPage />} />
+            <Route path="/tools" element={<ToolsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -294,6 +318,42 @@ function Shell({ username }: { username: string }) {
             <span>로또 6/45</span>
           </footer>
         </main>
+        <nav className="bottom-nav" aria-label="빠른 이동">
+          {[
+            {
+              path: "/",
+              name: "홈",
+              icon: LayoutDashboard,
+              active: location.pathname === "/",
+            },
+            {
+              path: "/purchases",
+              name: "내 복권",
+              icon: Ticket,
+              active: ["/purchases", "/favorites"].includes(location.pathname),
+            },
+            {
+              path: "/tools",
+              name: "번호 도구",
+              icon: Dices,
+              active: [
+                "/tools",
+                "/generator",
+                "/statistics",
+                "/history",
+              ].includes(location.pathname),
+            },
+          ].map((n) => (
+            <Link
+              key={n.path}
+              to={n.path}
+              aria-current={n.active ? "page" : undefined}
+            >
+              <n.icon size={20} />
+              {n.name}
+            </Link>
+          ))}
+        </nav>
       </div>
     </div>
   );

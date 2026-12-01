@@ -392,19 +392,24 @@ export class TelegramBot {
           return;
         }
         this.processed(update, () => {
-          const duplicate = this.store.sql
-            .prepare(
-              "SELECT id FROM tickets WHERE user_id=? AND qr_fingerprint=?",
-            )
-            .get(this.userId, input.qrFingerprint);
-          if (duplicate) return "이미 등록한 복권 QR입니다.";
+          const duplicate = this.store.ticketByQr(
+            this.userId,
+            input.qrFingerprint!,
+          );
+          if (duplicate)
+            return (
+              "이미 등록한 복권 QR입니다.\n" +
+              this.config.origin +
+              "/purchases?ticket=" +
+              duplicate.id
+            );
           const ticket = this.store.saveTicket(this.userId, input);
           return [
             `QR 구매 등록 완료 · 제${ticket.drawNo}회 (${ticket.drawDate})`,
             ...ticket.games.map(
               (g, i) => `게임 ${i + 1}: ${g.numbers.join(" ")} ×${g.quantity}`,
             ),
-            `${this.config.origin}/purchases?drawNo=${ticket.drawNo}`,
+            `${this.config.origin}/purchases?drawNo=${ticket.drawNo}&ticket=${ticket.id}`,
           ].join("\n");
         });
       }
