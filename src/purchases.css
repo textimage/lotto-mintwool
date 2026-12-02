@@ -669,11 +669,21 @@
   color: var(--muted);
 }
 .shop-list {
-  list-style: none;
-  padding: 0;
   margin: 8px 0;
   max-height: min(46vh, 440px);
   overflow-y: auto;
+}
+.shop-list[data-scrollable] {
+  overscroll-behavior-y: none;
+}
+.shop-list > ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.shop-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .shop-list li {
   display: grid;

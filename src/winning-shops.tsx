@@ -1,8 +1,47 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ExternalLink, MapPin } from "lucide-react";
 import type { WinningShops } from "../shared/domain";
 import { publishedCandidate } from "../shared/domain";
 import { useApi, timeLabel } from "./lib";
+
+function ShopListViewport({
+  rank,
+  children,
+}: {
+  rank: 1 | 2;
+  children: ReactNode;
+}) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const list = listRef.current;
+    if (!viewport || !list) return;
+
+    const measure = () =>
+      setScrollable(viewport.scrollHeight > viewport.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={viewportRef}
+      className="shop-list"
+      data-scrollable={scrollable || undefined}
+      role="region"
+      aria-label={rank + "등 당첨 판매처"}
+      tabIndex={scrollable ? 0 : undefined}
+    >
+      <ul ref={listRef}>{children}</ul>
+    </div>
+  );
+}
 
 function ShopList({ round }: { round: number }) {
   const [rank, setRank] = useState<1 | 2>(1);
@@ -55,11 +94,7 @@ function ShopList({ round }: { round: number }) {
             <p>해당 등위 당첨 게임이 없습니다.</p>
           )}
           {selected.shops.length > 0 && (
-            <ul
-              key={rank}
-              className="shop-list"
-              aria-label={rank + "등 당첨 판매처"}
-            >
+            <ShopListViewport key={rank} rank={rank}>
               {selected.shops.map((shop) => (
                 <li key={shop.id}>
                   <div>
@@ -95,7 +130,7 @@ function ShopList({ round }: { round: number }) {
                   )}
                 </li>
               ))}
-            </ul>
+            </ShopListViewport>
           )}
         </>
       )}

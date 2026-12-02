@@ -2848,6 +2848,7 @@ label .field-hint {
 }
 .draw-detail-dialog {
   width: min(820px, calc(100vw - 30px));
+  overscroll-behavior-y: none;
 }
 .draw-detail-table {
   min-width: 600px;
